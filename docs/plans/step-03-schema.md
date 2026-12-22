@@ -389,9 +389,14 @@ The schema is designed in full now; the build is split.
 
 ---
 
-## 11. Not in this schema
+## 11. Added by Step 4
 
-Audit log (Step 4, with admin access), order status history, outbox (events), API keys, store settings,
+`audit_logs` (18th table): an append-only record of every Super Admin access to a store. Columns,
+rules and why: `step-04-multi-tenancy.md`, section 6.
+
+## 12. Not in this schema
+
+Order status history, outbox (events), API keys, store settings,
 store suspension, images, categories, shopper accounts: each is added in the plan of the feature that
 needs it.
 
