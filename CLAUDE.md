@@ -62,4 +62,17 @@ BullMQ, Kafka, Elasticsearch.
 
 ## Commands
 
-Added once the app exists.
+Run from the repository root. First time: `cp .env.example .env`, then `pnpm install`.
+
+| Command | Does |
+|---|---|
+| `pnpm db:up` / `pnpm db:down` | Start / stop Postgres (Docker) |
+| `pnpm db:reset` | Delete all data and start Postgres fresh |
+| `pnpm db:psql` | SQL prompt as the Postgres admin |
+| `pnpm dev` | Run the API with reload (`http://localhost:3000/health/ready`) |
+| `pnpm build`, `pnpm typecheck` | Compile; type-check only |
+| `pnpm lint`, `pnpm format` | ESLint; Prettier |
+| `pnpm test` | Unit tests |
+| `pnpm test:e2e` | Tests against the real Postgres (needs `pnpm db:up`) |
+
+Adding a module: `nest-module` skill.
