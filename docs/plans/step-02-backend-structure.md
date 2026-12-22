@@ -1,6 +1,6 @@
 # Step 2a: Backend folder structure
 
-**Status:** proposal, waiting for approval.
+**Status:** approved (2026-12-21). Rule 1 changed on 2026-12-22: module `exports` instead of `index.ts`.
 
 **Principle:** keep it simple. Start with the folders we need now; add new ones only when a feature
 needs them, and decide that in that feature's plan.
@@ -39,8 +39,7 @@ modules/catalog/      # products
 
 ```
 modules/catalog/
-├─ catalog.module.ts       # Nest module
-├─ index.ts                # what other modules are allowed to use
+├─ catalog.module.ts       # Nest module; its `exports` list is what other modules may use
 ├─ api/                    # controllers + request/response validation
 ├─ application/            # services: the use cases (createProduct, updateProduct ...)
 ├─ domain/                 # business rules as plain functions (only if the module has rules)
@@ -62,7 +61,9 @@ Create a folder only when there is a file to put in it.
 
 ## 3. Four rules
 
-1. Other modules import a module **only through its `index.ts`**.
+1. Other modules may use **only what a module lists in its Nest `exports`** (and import that module).
+   No `index.ts` barrel files: the NestJS team warns they make circular imports easy, which show up
+   as `undefined` providers at startup.
 2. A module's **tables are queried only by its own repositories**.
 3. **No circular imports** between modules.
 4. `platform/` and `common/` **never import from `modules/`**.
@@ -86,7 +87,8 @@ A tool checks them automatically (set up when we add CI).
 ## 5. Claude skill
 
 `nest-module`: creates a new module in the shape above and reminds us of the four rules.
-Created right after this plan is approved. Other skills come later, when their step is decided.
+Not created yet: written when we set up the NestJS app, so it matches the real code.
+The official `nestjs-feature` skill is installed and covers controllers, services and validation.
 
 ---
 

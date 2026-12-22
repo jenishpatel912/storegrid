@@ -1,0 +1,19 @@
+# Store text files with LF line endings in the repo and check them out with LF,
+# on every OS. Without this, Windows checkouts get CRLF, which breaks shell scripts
+# and makes diffs noisy.
+* text=auto eol=lf
+
+# Windows-only scripts keep CRLF.
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+
+# Binary files: never touch.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.webp binary
+*.pdf binary
+*.zip binary
