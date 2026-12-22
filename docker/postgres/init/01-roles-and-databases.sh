@@ -15,12 +15,16 @@ CREATE ROLE app_owner LOGIN PASSWORD :'owner_pw';
 CREATE ROLE app_user LOGIN PASSWORD :'user_pw' NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS;
 
 -- storegrid: development. storegrid_test: automated tests, wiped freely.
+-- storegrid_shadow: scratch database Prisma uses during "migrate dev" to check migrations.
+-- Pre-created because app_owner is not allowed to create databases.
 CREATE DATABASE storegrid OWNER app_owner;
 CREATE DATABASE storegrid_test OWNER app_owner;
+CREATE DATABASE storegrid_shadow OWNER app_owner;
 
 -- Nobody connects unless allowed by name. Includes the built-in "postgres" database,
 -- which everyone may connect to by default.
-REVOKE ALL ON DATABASE storegrid, storegrid_test FROM PUBLIC;
+REVOKE ALL ON DATABASE storegrid, storegrid_test, storegrid_shadow FROM PUBLIC;
+GRANT CONNECT ON DATABASE storegrid_shadow TO app_owner;
 REVOKE CONNECT ON DATABASE postgres FROM PUBLIC;
 GRANT CONNECT ON DATABASE storegrid, storegrid_test TO app_owner, app_user;
 SQL

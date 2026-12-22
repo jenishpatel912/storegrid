@@ -19,7 +19,10 @@
     "db:up": "docker compose up -d --wait",
     "db:down": "docker compose down",
     "db:reset": "docker compose down --volumes && docker compose up -d --wait",
-    "db:psql": "docker compose exec postgres psql -U postgres -d storegrid"
+    "db:psql": "docker compose exec postgres psql -U postgres -d storegrid",
+    "db:migrate": "pnpm --filter @storegrid/api db:migrate",
+    "db:deploy": "pnpm --filter @storegrid/api db:deploy",
+    "db:studio": "pnpm --filter @storegrid/api db:studio"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

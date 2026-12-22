@@ -69,6 +69,9 @@ Run from the repository root. First time: `cp .env.example .env`, then `pnpm ins
 | `pnpm db:up` / `pnpm db:down` | Start / stop Postgres (Docker) |
 | `pnpm db:reset` | Delete all data and start Postgres fresh |
 | `pnpm db:psql` | SQL prompt as the Postgres admin |
+| `pnpm db:migrate` | Create and apply a migration after changing `apps/api/prisma/schema.prisma` (development) |
+| `pnpm db:deploy` | Apply existing migrations only (CI, production) |
+| `pnpm db:studio` | Browse the tables in the browser (Prisma Studio) |
 | `pnpm dev` | Run the API with reload (`http://localhost:3000/health/ready`) |
 | `pnpm build`, `pnpm typecheck` | Compile; type-check only |
 | `pnpm lint`, `pnpm format` | ESLint; Prettier |
