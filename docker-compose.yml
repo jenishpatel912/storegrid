@@ -1,0 +1,29 @@
+# Local infrastructure for development and tests. Start: pnpm db:up
+name: storegrid
+services:
+  postgres:
+    # Major version pinned; `docker compose pull` picks up minor (security) releases.
+    image: postgres:19-alpine
+    environment:
+      # The superuser: only for creating roles and databases at first start, never used by the app.
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: postgres
+      # Read by docker/postgres/init/01-roles-and-databases.sh
+      APP_OWNER_PASSWORD: ${APP_OWNER_PASSWORD:?set APP_OWNER_PASSWORD in .env}
+      APP_USER_PASSWORD: ${APP_USER_PASSWORD:?set APP_USER_PASSWORD in .env}
+    ports:
+      # Bound to this computer only, not to the whole network.
+      - '127.0.0.1:${POSTGRES_PORT:-5432}:5432'
+    volumes:
+      - pgdata:/var/lib/postgresql
+      # Scripts here run once, when the data volume is empty (first start or after db:reset).
+      - ./docker/postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U postgres -d storegrid']
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  pgdata:

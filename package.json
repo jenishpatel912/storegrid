@@ -15,7 +15,11 @@
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "db:up": "docker compose up -d --wait",
+    "db:down": "docker compose down",
+    "db:reset": "docker compose down --volumes && docker compose up -d --wait",
+    "db:psql": "docker compose exec postgres psql -U postgres -d storegrid"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
