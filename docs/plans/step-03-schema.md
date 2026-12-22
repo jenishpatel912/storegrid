@@ -394,6 +394,11 @@ The schema is designed in full now; the build is split.
 `audit_logs` (18th table): an append-only record of every Super Admin access to a store. Columns,
 rules and why: `step-04-multi-tenancy.md`, section 6.
 
+## 11b. Added by Step 5
+
+`sessions` (19th table): one row per signed-in device, holding only the hash of the refresh token.
+Columns and why: `step-05-auth.md`, section 2.
+
 ## 12. Not in this schema
 
 Order status history, outbox (events), API keys, store settings,
