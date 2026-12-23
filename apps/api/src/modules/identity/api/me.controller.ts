@@ -1,8 +1,9 @@
 import { Controller, Get, UnauthorizedException } from '@nestjs/common';
+import { SignedIn } from '../../../common/signed-in.decorator.js';
 import { StoreContext } from '../../../platform/database/store-context.js';
 import { ProfileService } from '../application/profile.service.js';
 
-/** No @Public(): signed in only. The AuthGuard has put the user in the request context. */
+/** Signed in only, about yourself. The AuthGuard has put the user in the request context. */
 @Controller('me')
 export class MeController {
   constructor(
@@ -11,6 +12,7 @@ export class MeController {
   ) {}
 
   @Get()
+  @SignedIn()
   async me() {
     const userId = this.context.userId;
     if (!userId) throw new UnauthorizedException('Please sign in.'); // cannot happen behind the guard

@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import type { TenantTx } from '../../../platform/database/tenant-db.js';
 import { isReservedSlug } from '../domain/store-slug.js';
 import { type StoreRecord, StoresRepository } from '../infrastructure/stores.repository.js';
@@ -12,6 +12,17 @@ export type SlugAvailability = 'available' | 'taken' | 'reserved';
 @Injectable()
 export class StoresService {
   constructor(private readonly stores: StoresRepository) {}
+
+  /** The store, for a caller already checked against it (a store guard ran). */
+  async get(storeId: string): Promise<StoreRecord> {
+    const store = await this.stores.findById(storeId);
+    if (!store) throw new NotFoundException('Store not found.');
+    return store;
+  }
+
+  async rename(storeId: string, name: string): Promise<StoreRecord> {
+    return this.stores.rename(storeId, name);
+  }
 
   async slugAvailability(tx: TenantTx, slug: string): Promise<SlugAvailability> {
     if (isReservedSlug(slug)) return 'reserved';

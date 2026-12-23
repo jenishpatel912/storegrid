@@ -11,6 +11,8 @@ import type { App } from 'supertest/types.js';
 import { AppModule } from '../src/app.module.js';
 import { setUpApp } from '../src/app.setup.js';
 import { IS_PUBLIC } from '../src/common/public.decorator.js';
+import { SIGNED_IN } from '../src/common/signed-in.decorator.js';
+import { STORE_ACCESS } from '../src/modules/access/api/store-access.rule.js';
 import type { PrismaClient } from '../src/generated/prisma/client.js';
 import { PRISMA } from '../src/platform/database/prisma.js';
 import { resetTestDatabase } from './helpers/database.js';
@@ -29,10 +31,14 @@ const PUBLIC_ROUTES = [
   'POST /auth/signup',
 ];
 
+/** The labels that say who may call a locked route. Each locked route needs exactly one. */
+const ACCESS_RULES = { signedIn: SIGNED_IN, store: STORE_ACCESS } as const;
+
 interface Route {
   method: string;
   path: string;
   isPublic: boolean;
+  rules: (keyof typeof ACCESS_RULES)[];
 }
 
 /** Every route of the app, read from Nest's own metadata (what @Controller/@Get/@Post wrote). */
@@ -55,7 +61,11 @@ function allRoutes(app: INestApplication): Route[] {
       const method = RequestMethod[Reflect.getMetadata(METHOD_METADATA, handler) as number];
       const full = `/${[base, path].filter((p) => p && p !== '/').join('/')}`.replace(/\/+/g, '/');
       const isPublic = reflector.getAllAndOverride<boolean>(IS_PUBLIC, [handler, controller]);
-      routes.push({ method, path: full, isPublic: isPublic === true });
+      const rules = (Object.keys(ACCESS_RULES) as (keyof typeof ACCESS_RULES)[]).filter(
+        (rule) =>
+          reflector.getAllAndOverride(ACCESS_RULES[rule], [handler, controller]) !== undefined,
+      );
+      routes.push({ method, path: full, isPublic: isPublic === true, rules });
     }
   }
   return routes.sort((a, b) => `${a.method} ${a.path}`.localeCompare(`${b.method} ${b.path}`));
@@ -108,6 +118,19 @@ describe('locked by default', () => {
         .filter((r) => r.isPublic)
         .map((r) => `${r.method} ${r.path}`);
       expect(open).toEqual(PUBLIC_ROUTES);
+    });
+
+    it('every locked route says who may call it: exactly one access rule', () => {
+      const locked = allRoutes(app).filter((r) => !r.isPublic);
+      for (const route of locked) {
+        // A new route without a rule fails here: its author must decide who may call it.
+        expect({ route: `${route.method} ${route.path}`, rules: route.rules.length }).toEqual({
+          route: `${route.method} ${route.path}`,
+          rules: 1,
+        });
+        // A store rule needs the store in the URL; the guard reads it from there.
+        if (route.rules[0] === 'store') expect(route.path).toMatch(/^\/stores\/:storeId(\/|$)/);
+      }
     });
 
     it('every other route answers 401 without a token, and with a forged one', async () => {
