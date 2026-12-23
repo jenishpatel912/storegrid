@@ -53,3 +53,11 @@ Create a sub-folder only when the first file for it exists. `modules/health` has
 - Postgres pool: `@Inject(PG_POOL) private readonly pool: Pool` (`platform/database/database.module.ts`).
   From piece 6.6 on, store data goes through `TenantDb` instead (Step 4 plan).
 - Never `import type` a class that is injected by its type: Nest needs it at run time.
+
+## HTTP conventions (from piece 7.1)
+
+- Request bodies: a Zod `z.strictObject()` schema in `api/`, used as `@Body({ schema })`. Unknown
+  fields are errors. Path and query values get a schema too: `@Param('id', { schema: z.uuid() })`.
+- Errors: throw Nest's exceptions (`ConflictException('...')`). The global `ProblemDetailsFilter`
+  turns every error into RFC 9457 problem details with the request id. Never build error bodies by hand.
+- e2e tests that start the HTTP app call `setUpApp(app)` (`src/app.setup.ts`) before `app.init()`.

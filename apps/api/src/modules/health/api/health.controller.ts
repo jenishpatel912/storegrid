@@ -22,7 +22,7 @@ export class HealthController {
       await this.pool.query('SELECT 1');
       return { status: 'ok', checks: { database: 'up' } };
     } catch {
-      throw new ServiceUnavailableException({ status: 'error', checks: { database: 'down' } });
+      throw new ServiceUnavailableException('The database is not reachable.');
     }
   }
 }
