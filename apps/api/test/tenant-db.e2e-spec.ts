@@ -119,4 +119,24 @@ describe('TenantDb (real Postgres, as app_user)', () => {
       );
     });
   });
+  describe('runForNewStore', () => {
+    it('starts with no store, then works in the new store after enterStore', async () => {
+      const [before, after] = await tenantDb.runForNewStore(async (tx, enterStore) => {
+        const first = await readSettings(tx);
+        await enterStore(STORE_A);
+        return [first, await readSettings(tx)];
+      });
+      expect(before[0]).toMatchObject({ store: '' });
+      expect(after[0]).toMatchObject({ store: STORE_A });
+    });
+
+    it('allows entering a store only once per transaction', async () => {
+      await expect(
+        tenantDb.runForNewStore(async (_tx, enterStore) => {
+          await enterStore(STORE_A);
+          await enterStore(STORE_B);
+        }),
+      ).rejects.toThrow(/only once/);
+    });
+  });
 });

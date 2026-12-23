@@ -5,6 +5,7 @@ import { ProblemDetailsFilter } from './common/problem-details.filter.js';
 import { ValidationPipe } from './common/validation.pipe.js';
 import { AppConfigModule } from './config/config.module.js';
 import { HealthModule } from './modules/health/health.module.js';
+import { IdentityModule } from './modules/identity/identity.module.js';
 
 @Module({
   imports: [
@@ -12,6 +13,7 @@ import { HealthModule } from './modules/health/health.module.js';
     // The request context itself is started per request in app.setup.ts.
     ClsModule.forRoot({ global: true }),
     HealthModule,
+    IdentityModule,
   ],
   providers: [
     // Registered as providers (not in main.ts) so tests that build AppModule get them too.

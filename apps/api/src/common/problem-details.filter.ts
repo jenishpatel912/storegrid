@@ -9,7 +9,7 @@ import {
 import type { Response } from 'express';
 import { STATUS_CODES } from 'node:http';
 import { ClsService } from 'nestjs-cls';
-import { type FieldError, RequestValidationException } from './validation.pipe.js';
+import { type FieldError, FieldErrorsException } from './field-errors.exception.js';
 
 /** The error body of every response: RFC 9457 "problem details", plus our two extra fields. */
 export interface ProblemDetails {
@@ -57,7 +57,7 @@ export class ProblemDetailsFilter implements ExceptionFilter {
       return problem(status, exception.message, requestId);
     }
     const result = problem(status, detailOf(exception), requestId);
-    if (exception instanceof RequestValidationException) result.errors = exception.errors;
+    if (exception instanceof FieldErrorsException) result.errors = exception.errors;
     return result;
   }
 }

@@ -1,10 +1,11 @@
 import {
   type ArgumentMetadata,
-  BadRequestException,
+  HttpStatus,
   Injectable,
   StandardSchemaValidationPipe,
   type StandardSchemaValidationPipeOptions,
 } from '@nestjs/common';
+import { type FieldError, FieldErrorsException } from './field-errors.exception.js';
 
 // The issue type of the Standard Schema spec, taken from Nest so we need no extra package.
 type Issue = Parameters<
@@ -12,18 +13,10 @@ type Issue = Parameters<
 >[0][number];
 type PathSegment = NonNullable<Issue['path']>[number];
 
-/** One problem with the request, for example `{ in: 'body', field: 'email', message: 'Invalid email' }`. */
-export interface FieldError {
-  in: 'body' | 'query' | 'param' | 'custom';
-  /** Dotted path to the value: `email`, `items.0.quantity`. Empty for the whole body. */
-  field: string;
-  message: string;
-}
-
-/** Thrown when a request does not match its schema. The error filter turns it into a 400. */
-export class RequestValidationException extends BadRequestException {
-  constructor(readonly errors: FieldError[]) {
-    super('The request is not valid.');
+/** Thrown when a request does not match its schema: a 400 listing every problem. */
+export class RequestValidationException extends FieldErrorsException {
+  constructor(errors: FieldError[]) {
+    super(HttpStatus.BAD_REQUEST, 'The request is not valid.', errors);
   }
 }
 
