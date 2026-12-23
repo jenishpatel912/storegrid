@@ -10,6 +10,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import type { Request, Response } from 'express';
+import { Public } from '../../../common/public.decorator.js';
 import { type IssuedTokens, SessionsService } from '../application/sessions.service.js';
 import { LoginService } from '../application/login.service.js';
 import { type SignUpResult, SignUpService } from '../application/sign-up.service.js';
@@ -23,6 +24,8 @@ import {
 import { type SignUpInput, signUpSchema } from './sign-up.schema.js';
 import { TrustedOriginGuard } from './trusted-origin.guard.js';
 
+// Each route opens itself with @Public(): the cookie endpoints prove who you are with the refresh
+// cookie, not an access token. A future /auth route stays locked unless marked.
 @Controller('auth')
 export class AuthController {
   constructor(
@@ -33,6 +36,7 @@ export class AuthController {
 
   /** 201 Created: a user and a store now exist, and the new owner is signed in. */
   @Post('signup')
+  @Public()
   async signUp(
     @Body({ schema: signUpSchema }) body: SignUpInput,
     @Req() req: Request,
@@ -44,6 +48,7 @@ export class AuthController {
 
   /** 200, not 201: signing in creates no resource the caller can fetch. */
   @Post('login')
+  @Public()
   @HttpCode(HttpStatus.OK)
   async login(
     @Body({ schema: loginSchema }) body: LoginInput,
@@ -56,6 +61,7 @@ export class AuthController {
 
   /** A new access token for the refresh cookie. The web app calls this when its token expires. */
   @Post('refresh')
+  @Public()
   @HttpCode(HttpStatus.OK)
   @UseGuards(TrustedOriginGuard)
   async refresh(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
@@ -72,6 +78,7 @@ export class AuthController {
 
   /** Signs out this device. 204 even if already signed out: the result is the same. */
   @Post('logout')
+  @Public()
   @HttpCode(HttpStatus.NO_CONTENT)
   @UseGuards(TrustedOriginGuard)
   async logout(@Req() req: Request, @Res({ passthrough: true }) res: Response): Promise<void> {
@@ -81,6 +88,7 @@ export class AuthController {
 
   /** Signs out every device ("I lost my phone"). Needs a valid refresh cookie. */
   @Post('logout-all')
+  @Public()
   @HttpCode(HttpStatus.NO_CONTENT)
   @UseGuards(TrustedOriginGuard)
   async logoutAll(@Req() req: Request, @Res({ passthrough: true }) res: Response): Promise<void> {

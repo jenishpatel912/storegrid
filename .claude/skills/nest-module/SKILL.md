@@ -61,3 +61,6 @@ Create a sub-folder only when the first file for it exists. `modules/health` has
 - Errors: throw Nest's exceptions (`ConflictException('...')`). The global `ProblemDetailsFilter`
   turns every error into RFC 9457 problem details with the request id. Never build error bodies by hand.
 - e2e tests that start the HTTP app call `setUpApp(app)` (`src/app.setup.ts`) before `app.init()`.
+- Every route needs a valid access token (global `AuthGuard`, identity module). Open one only with
+  `@Public()` (`src/common/public.decorator.ts`), and add it to `PUBLIC_ROUTES` in
+  `test/auth-guard.e2e-spec.ts`. The signed-in user's id: `StoreContext.userId`.

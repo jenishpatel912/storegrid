@@ -5,6 +5,7 @@ import request from 'supertest';
 import type { App } from 'supertest/types.js';
 import { z } from 'zod';
 import { AppModule } from '../src/app.module.js';
+import { Public } from '../src/common/public.decorator.js';
 import { setUpApp } from '../src/app.setup.js';
 import type { ProblemDetails } from '../src/common/problem-details.filter.js';
 
@@ -17,6 +18,7 @@ const createThing = z.strictObject({
 });
 
 /** Exists only in this test: the app has no endpoint with a body yet. */
+@Public() // these tests are about errors, not signing in
 @Controller('test-only')
 class ProbeController {
   @Post('things')

@@ -14,6 +14,13 @@ export interface UserRecord {
 export class UsersRepository {
   constructor(@Inject(PRISMA) private readonly prisma: PrismaClient) {}
 
+  async findProfile(id: string): Promise<(UserRecord & { createdAt: Date }) | null> {
+    return this.prisma.user.findUnique({
+      where: { id },
+      select: { id: true, email: true, createdAt: true },
+    });
+  }
+
   /** For sign-in only: the one place the password hash is read. */
   async findCredentials(email: string): Promise<(UserRecord & { passwordHash: string }) | null> {
     return this.prisma.user.findUnique({

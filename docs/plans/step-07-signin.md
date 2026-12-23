@@ -2,6 +2,8 @@
 
 **Status:** approved (2026-12-23), including the split into Steps 7, 8 and 9. Technical choices made by Claude at the user's request
 (scalable, robust, production grade).
+**Built (2026-12-23):** pieces 7.1–7.4 on branch `step-07-signin`, each reviewed by the user. All
+checks pass locally: lint, format, typecheck, build, 47 unit tests, 140 e2e tests.
 
 **What this builds:** the first real features. A merchant signs up and gets a store (R1), signs in
 and out (R2), stays signed in safely, and every route is locked unless marked public. Follows the
@@ -166,4 +168,5 @@ that belongs to this step:
 | 7.3b | In the 30-second grace, refresh returns **a new access token only**, not "the current pair" (`step-05-auth.md`) | We keep only the hash of the current refresh token, so it cannot be sent again. The browser already has it: all tabs share one cookie |
 | 7.3b | A refresh secret we **never issued** (a guess) is refused but does **not** end the session. Only the *previous* token coming back after the grace means theft | The session id is readable in every access token (`sid`); otherwise anyone who saw one could sign its owner out |
 | 7.3b | `POST /auth/logout-all` proves who you are with the **refresh cookie** (like logout), not the access token | The sign-in guard comes only in 7.4; the cookie is sent to `/auth` anyway and is protected by the Origin check |
+| 7.4 | The route-scan test calls every locked route and checks the 401 came from the `AuthGuard` (its `WWW-Authenticate` header), and lists the public routes exactly | Checking labels alone would pass if the guard were never registered; a route's own fallback check also hid that |
 | 7.3b | No `Origin` header (curl, mobile apps, servers) is allowed; a foreign `Origin` is refused | Only browsers can be tricked into sending a cookie, and browsers always send `Origin` on POST |
