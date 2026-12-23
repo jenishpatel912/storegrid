@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { hash, verify } from '@node-rs/argon2';
+import { randomBytes } from 'node:crypto';
 
 /**
  * Argon2id with OWASP's recommended minimum (Password Storage Cheat Sheet): 19 MiB of memory,
@@ -25,6 +26,22 @@ export class PasswordHasher {
 
   verify(passwordHash: string, password: string): Promise<boolean> {
     return verify(passwordHash, normalize(password));
+  }
+
+  /**
+   * For sign-in: checks the password against the user's hash, or, when no user has this email,
+   * against a dummy hash that always fails. Both take the same ~20 ms, so the response time does
+   * not tell an attacker which emails have an account.
+   */
+  async verifyOrReject(passwordHash: string | undefined, password: string): Promise<boolean> {
+    const matches = await this.verify(passwordHash ?? (await this.dummyHash()), password);
+    return passwordHash !== undefined && matches;
+  }
+
+  private dummy?: Promise<string>;
+  private dummyHash(): Promise<string> {
+    this.dummy ??= this.hash(randomBytes(32).toString('base64url'));
+    return this.dummy;
   }
 }
 

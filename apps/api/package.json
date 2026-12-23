@@ -15,7 +15,8 @@
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
     "db:studio": "prisma studio",
-    "db:check": "prisma migrate diff --from-migrations prisma/migrations --to-schema prisma/schema.prisma --exit-code"
+    "db:check": "prisma migrate diff --from-migrations prisma/migrations --to-schema prisma/schema.prisma --exit-code",
+    "auth:keys": "node scripts/generate-auth-keys.js"
   },
   "dependencies": {
     "@nestjs/common": "^12.7.3",
@@ -24,6 +25,7 @@
     "@node-rs/argon2": "~2.2.2",
     "@prisma/adapter-pg": "7.10.1",
     "@prisma/client": "7.10.1",
+    "jose": "~6.3.1",
     "nestjs-cls": "^7.1.0",
     "pg": "^8.23.1",
     "reflect-metadata": "^0.2.2",

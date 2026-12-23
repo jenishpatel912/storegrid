@@ -6,10 +6,12 @@ import { StoresService } from '../../stores/application/stores.service.js';
 import type { SignUpInput } from '../api/sign-up.schema.js';
 import { PasswordHasher } from '../infrastructure/password-hasher.js';
 import { type UserRecord, UsersRepository } from '../infrastructure/users.repository.js';
+import { type ClientInfo, type IssuedTokens, SessionsService } from './sessions.service.js';
 
 export interface SignUpResult {
   user: UserRecord;
   store: { id: string; slug: string; name: string; currency: string };
+  tokens: IssuedTokens;
 }
 
 const EMAIL_TAKEN: FieldError = {
@@ -37,14 +39,15 @@ export class SignUpService {
     private readonly users: UsersRepository,
     private readonly stores: StoresService,
     private readonly access: StoreAccessSetupService,
+    private readonly sessions: SessionsService,
   ) {}
 
-  async signUp(input: SignUpInput): Promise<SignUpResult> {
+  async signUp(input: SignUpInput, client: ClientInfo): Promise<SignUpResult> {
     // Before the transaction: hashing takes ~20 ms, and a transaction holds a pooled connection.
     const passwordHash = await this.passwords.hash(input.password);
 
     // One transaction: user, store, its roles and the owner's membership all exist, or none do.
-    return this.tenantDb.runForNewStore(async (tx, enterStore) => {
+    const created = await this.tenantDb.runForNewStore(async (tx, enterStore) => {
       await this.rejectUnavailable(tx, input);
 
       const user = await this.users.insert(tx, { email: input.email, passwordHash });
@@ -63,6 +66,10 @@ export class SignUpService {
       await this.access.setUpNewStore(tx, created.store.id, user.id);
       return { user, store: created.store };
     });
+
+    // After the commit: a new merchant is signed in straight away. If this failed, the account
+    // still exists and they can sign in normally.
+    return { ...created, tokens: await this.sessions.start(created.user.id, client) };
   }
 
   /**

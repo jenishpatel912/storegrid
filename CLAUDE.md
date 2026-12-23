@@ -74,6 +74,7 @@ Run from the repository root. First time: `cp .env.example .env`, then `pnpm ins
 | `pnpm db:studio` | Browse the tables in the browser (Prisma Studio) |
 | `pnpm db:check` | Fails if `schema.prisma` changed without a migration (also runs in CI) |
 | `pnpm dev` | Run the API with reload (`http://localhost:3000/health/ready`) |
+| `pnpm auth:keys` | New key pair for signing access tokens, as `.env` lines (`.env.example` has a dev-only key) |
 | `pnpm build`, `pnpm typecheck` | Compile; type-check only |
 | `pnpm lint`, `pnpm format` | ESLint; Prettier |
 | `pnpm test` | Unit tests |

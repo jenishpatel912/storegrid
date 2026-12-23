@@ -4,12 +4,41 @@ import { z } from 'zod';
 
 // Every setting the API reads from the environment, checked once at start-up.
 // A missing or invalid value stops the app with a clear message instead of failing on a later request.
-const envSchema = z.object({
-  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
-  PORT: z.coerce.number().int().min(1).max(65535).default(3000),
-  // The API's own login (app_user), so Row-Level Security applies. Never the table owner.
-  DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
-});
+/** An Ed25519 private key as a JWK (from `pnpm auth:keys`): signs access tokens. */
+const ed25519PrivateJwk = z
+  .string()
+  .transform((text, ctx) => {
+    try {
+      return JSON.parse(text) as unknown;
+    } catch {
+      ctx.addIssue({ code: 'custom', message: 'Must be a JSON Web Key (JSON)' });
+      return z.NEVER;
+    }
+  })
+  .pipe(
+    z.object({
+      kty: z.literal('OKP'),
+      crv: z.literal('Ed25519'),
+      x: z.string().min(1),
+      d: z.string().min(1),
+    }),
+  );
+
+const envSchema = z
+  .object({
+    NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+    PORT: z.coerce.number().int().min(1).max(65535).default(3000),
+    // The API's own login (app_user), so Row-Level Security applies. Never the table owner.
+    DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
+    AUTH_JWT_PRIVATE_KEY: ed25519PrivateJwk,
+    // Written into each token header (kid), so keys can be rotated later without signing anyone out.
+    AUTH_JWT_KEY_ID: z.string().regex(/^[\w.-]{1,64}$/),
+  })
+  // The development key is in git, so anyone could sign tokens with it.
+  .refine((env) => env.NODE_ENV !== 'production' || !env.AUTH_JWT_KEY_ID.startsWith('dev-only'), {
+    path: ['AUTH_JWT_KEY_ID'],
+    message: 'The development signing key must not be used in production (pnpm auth:keys)',
+  });
 
 export type Env = z.infer<typeof envSchema>;
 

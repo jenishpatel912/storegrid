@@ -1,4 +1,6 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
+import type { PrismaClient } from '../../../generated/prisma/client.js';
+import { PRISMA } from '../../../platform/database/prisma.js';
 import { uniqueViolation } from '../../../platform/database/prisma-errors.js';
 import type { TenantTx } from '../../../platform/database/tenant-db.js';
 
@@ -10,6 +12,16 @@ export interface UserRecord {
 /** The only code that queries `users` (module rule 2). The password hash never leaves this module. */
 @Injectable()
 export class UsersRepository {
+  constructor(@Inject(PRISMA) private readonly prisma: PrismaClient) {}
+
+  /** For sign-in only: the one place the password hash is read. */
+  async findCredentials(email: string): Promise<(UserRecord & { passwordHash: string }) | null> {
+    return this.prisma.user.findUnique({
+      where: { email },
+      select: { id: true, email: true, passwordHash: true },
+    });
+  }
+
   async emailExists(tx: TenantTx, email: string): Promise<boolean> {
     return (await tx.user.count({ where: { email } })) > 0;
   }

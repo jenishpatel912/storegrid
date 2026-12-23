@@ -15,6 +15,7 @@ import { TenantDb } from '../src/platform/database/tenant-db.js';
 import { resetTestDatabase } from './helpers/database.js';
 
 interface SignUpResponse {
+  accessToken: string;
   user: { id: string; email: string };
   store: { id: string; slug: string; name: string; currency: string };
 }
@@ -76,6 +77,9 @@ describe('POST /auth/signup', () => {
     const body = res.body as SignUpResponse;
 
     expect(body).toEqual({
+      accessToken: expect.stringMatching(/^ey/) as unknown,
+      tokenType: 'Bearer',
+      expiresIn: 900,
       user: { id: expect.stringMatching(/^[0-9a-f-]{36}$/) as unknown, email: 'ana@example.com' },
       store: {
         id: expect.stringMatching(/^[0-9a-f-]{36}$/) as unknown,
@@ -106,6 +110,12 @@ describe('POST /auth/signup', () => {
     ]);
     expect(memberships).toHaveLength(1);
     expect(memberships[0]).toMatchObject({ userId: body.user.id, role: { name: 'Owner' } });
+  });
+
+  it('signs the new owner in: a refresh cookie and one session', async () => {
+    const res = await signUp(valid).expect(201);
+    expect(res.get('Set-Cookie')?.[0]).toMatch(/^__Secure-sg-refresh=/);
+    expect(await prisma.session.count()).toBe(1);
   });
 
   it('stores an Argon2id hash, never the password, and never sends the hash back', async () => {
