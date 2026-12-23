@@ -1,0 +1,8 @@
+packages:
+  - apps/*
+
+# Packages allowed to run install scripts. Everything else is blocked (supply-chain safety).
+# Prisma downloads its schema engine (used by migrations) during install.
+allowBuilds:
+  prisma: true
+  '@prisma/engines': true

@@ -1,0 +1,9 @@
+pnpm-lock.yaml
+dist
+generated
+coverage
+.turbo
+# Hand-written docs and third-party skills keep their own formatting.
+docs
+.claude
+CLAUDE.md

@@ -1,0 +1,38 @@
+{
+  "name": "storegrid",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.30.1",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "build": "turbo run build",
+    "dev": "turbo run dev",
+    "test": "turbo run test",
+    "test:e2e": "turbo run test:e2e",
+    "typecheck": "turbo run typecheck",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "db:up": "docker compose up -d --wait",
+    "db:down": "docker compose down",
+    "db:reset": "docker compose down --volumes && docker compose up -d --wait",
+    "db:psql": "docker compose exec postgres psql -U postgres -d storegrid",
+    "db:migrate": "pnpm --filter @storegrid/api db:migrate",
+    "db:deploy": "pnpm --filter @storegrid/api db:deploy",
+    "db:studio": "pnpm --filter @storegrid/api db:studio",
+    "db:check": "pnpm --filter @storegrid/api db:check"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.17.0",
+    "eslint-config-prettier": "^10.2.0",
+    "globals": "~17.15.0",
+    "prettier": "^3.10.3",
+    "turbo": "^2.11.17",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "~8.76.0"
+  }
+}

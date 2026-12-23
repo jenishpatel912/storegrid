@@ -9,7 +9,7 @@ compatibility: Written for NestJS 12 (@nestjs/core 12.x) on Node.js 20+.
 
 > **StoreGrid note:** third-party skill (NestJS team, MIT), changed locally; see `.claude/skills/THIRD_PARTY.md`.
 > Where this skill and the project's approved plans (`docs/plans/`) or `CLAUDE.md` disagree, the project wins.
-> Only `nestjs`, `nestjs-testing` are installed; the other skills named below are not.
+> Only `nestjs`, `nestjs-feature` and `nestjs-testing` are installed; the other skills named below are not.
 
 Nest's APIs move faster than model training data, so what you remember may be a major version behind. Check before relying on memory:
 
