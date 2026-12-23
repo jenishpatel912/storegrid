@@ -2,6 +2,10 @@ import { Inject, Logger, Module, type OnApplicationShutdown } from '@nestjs/comm
 import { Pool } from 'pg';
 import { ENV } from '../../config/config.module.js';
 import type { Env } from '../../config/env.js';
+import type { PrismaClient } from '../../generated/prisma/client.js';
+import { createPrismaClient, PRISMA } from './prisma.js';
+import { StoreContext } from './store-context.js';
+import { TenantDb } from './tenant-db.js';
 
 /** Injection token for the shared Postgres connection pool. */
 export const PG_POOL = Symbol('PG_POOL');
@@ -26,14 +30,24 @@ function createPool(env: Env): Pool {
 }
 
 @Module({
-  providers: [{ provide: PG_POOL, inject: [ENV], useFactory: createPool }],
-  exports: [PG_POOL],
+  providers: [
+    { provide: PG_POOL, inject: [ENV], useFactory: createPool },
+    { provide: PRISMA, inject: [PG_POOL], useFactory: createPrismaClient },
+    StoreContext,
+    TenantDb,
+  ],
+  // PRISMA: platform tables only. Store tables: TenantDb (see prisma.ts and tenant-db.ts).
+  exports: [PG_POOL, PRISMA, StoreContext, TenantDb],
 })
 export class DatabaseModule implements OnApplicationShutdown {
-  constructor(@Inject(PG_POOL) private readonly pool: Pool) {}
+  constructor(
+    @Inject(PG_POOL) private readonly pool: Pool,
+    @Inject(PRISMA) private readonly prisma: PrismaClient,
+  ) {}
 
   // On shutdown (deploy, Ctrl+C), close connections cleanly instead of cutting them.
   async onApplicationShutdown(): Promise<void> {
+    await this.prisma.$disconnect();
     await this.pool.end();
   }
 }
