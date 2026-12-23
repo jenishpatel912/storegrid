@@ -72,6 +72,7 @@ Run from the repository root. First time: `cp .env.example .env`, then `pnpm ins
 | `pnpm db:migrate` | Create and apply a migration after changing `apps/api/prisma/schema.prisma` (development) |
 | `pnpm db:deploy` | Apply existing migrations only (CI, production) |
 | `pnpm db:studio` | Browse the tables in the browser (Prisma Studio) |
+| `pnpm db:check` | Fails if `schema.prisma` changed without a migration (also runs in CI) |
 | `pnpm dev` | Run the API with reload (`http://localhost:3000/health/ready`) |
 | `pnpm build`, `pnpm typecheck` | Compile; type-check only |
 | `pnpm lint`, `pnpm format` | ESLint; Prettier |

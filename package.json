@@ -22,7 +22,8 @@
     "db:psql": "docker compose exec postgres psql -U postgres -d storegrid",
     "db:migrate": "pnpm --filter @storegrid/api db:migrate",
     "db:deploy": "pnpm --filter @storegrid/api db:deploy",
-    "db:studio": "pnpm --filter @storegrid/api db:studio"
+    "db:studio": "pnpm --filter @storegrid/api db:studio",
+    "db:check": "pnpm --filter @storegrid/api db:check"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

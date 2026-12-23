@@ -1,0 +1,64 @@
+# Runs every check on each pull request and on main. A red check blocks a merge (once branch
+# protection requires it). Same commands as on a developer's computer: see CLAUDE.md, Commands.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# Least privilege: this workflow only reads the code.
+permissions:
+  contents: read
+
+# A newer push to the same branch cancels the older, now pointless run.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      # Actions pinned to a commit SHA, not a tag: a tag can be moved to other code, a SHA cannot.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        # Version comes from "packageManager" in package.json.
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      # --frozen-lockfile: install exactly what pnpm-lock.yaml says, or fail.
+      - run: pnpm install --frozen-lockfile
+
+      # Postgres exactly as on a developer's computer: same image, roles and databases.
+      # .env.example holds throwaway development passwords, fine for a database that lives
+      # only for this run.
+      - name: Start Postgres
+        run: |
+          cp .env.example .env
+          pnpm db:up
+
+      - name: Apply migrations to the test database
+        run: |
+          set -a; . ./.env; set +a
+          DATABASE_URL_OWNER="$DATABASE_URL_TEST_OWNER" pnpm db:deploy
+
+      - name: Migrations match the Prisma schema
+        run: pnpm db:check
+
+      - run: pnpm --filter @storegrid/api db:generate
+      - run: pnpm format:check
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm build
+      - run: pnpm test
+      - run: pnpm test:e2e
+
+      - name: Postgres logs (on failure)
+        if: failure()
+        run: docker compose logs postgres

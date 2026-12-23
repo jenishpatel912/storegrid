@@ -1,6 +1,15 @@
 # Step 6: First code: project setup and database
 
 **Status:** approved (2026-12-22). Docker Desktop installed by the user.
+**Built (2026-12-23):** pieces 6.1–6.8 on branch `step-06-setup`, each reviewed by the user.
+All checks pass locally: lint, format, typecheck, build, 6 unit tests, 69 e2e tests.
+
+**Changes from this plan, made while building:**
+- `/health` became two endpoints: `/health/live` (process only) and `/health/ready` (also the
+  database), so a database outage never makes every API instance restart at once.
+- Added a `storegrid_shadow` database (Prisma's `migrate dev` needs one, and `app_owner` may not
+  create databases), the `pnpm db:check` command (migrations must match the schema, also in CI),
+  and a test that fails if any table with a `store_id` lacks RLS.
 
 **What this builds:** the empty-but-real foundation. A monorepo, Postgres in Docker, a NestJS app that
 starts, all 19 tables with their constraints, Row-Level Security, the `TenantDb` helper, and the tests
