@@ -23,7 +23,8 @@
     "db:migrate": "pnpm --filter @storegrid/api db:migrate",
     "db:deploy": "pnpm --filter @storegrid/api db:deploy",
     "db:studio": "pnpm --filter @storegrid/api db:studio",
-    "db:check": "pnpm --filter @storegrid/api db:check"
+    "db:check": "pnpm --filter @storegrid/api db:check",
+    "auth:keys": "pnpm --filter @storegrid/api --silent auth:keys"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

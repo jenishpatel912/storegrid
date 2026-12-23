@@ -1,0 +1,33 @@
+import { Injectable } from '@nestjs/common';
+import type { TenantTx } from '../../../platform/database/tenant-db.js';
+import { isReservedSlug } from '../domain/store-slug.js';
+import { type StoreRecord, StoresRepository } from '../infrastructure/stores.repository.js';
+
+export type SlugAvailability = 'available' | 'taken' | 'reserved';
+
+/**
+ * Stores as other modules see them. Every method takes the caller's transaction, so a store can be
+ * created in the same transaction as its owner and roles (sign-up).
+ */
+@Injectable()
+export class StoresService {
+  constructor(private readonly stores: StoresRepository) {}
+
+  async slugAvailability(tx: TenantTx, slug: string): Promise<SlugAvailability> {
+    if (isReservedSlug(slug)) return 'reserved';
+    return (await this.stores.slugExists(tx, slug)) ? 'taken' : 'available';
+  }
+
+  /**
+   * Creates the store, or answers why not. After `'taken'` the transaction is unusable (Postgres
+   * stops a transaction at its first error), so the caller must end it, e.g. by throwing.
+   */
+  async create(
+    tx: TenantTx,
+    data: Omit<StoreRecord, 'id'>,
+  ): Promise<{ store: StoreRecord } | { unavailable: Exclude<SlugAvailability, 'available'> }> {
+    if (isReservedSlug(data.slug)) return { unavailable: 'reserved' };
+    const store = await this.stores.insert(tx, data);
+    return store ? { store } : { unavailable: 'taken' };
+  }
+}

@@ -59,6 +59,34 @@ export class TenantDb {
     return this.transaction(undefined, userId, fn, options);
   }
 
+  /**
+   * Creating a store (Step 4 plan, section 5): the store does not exist yet, so no store can be set.
+   * `fn` starts with no store (only platform tables such as users and stores are usable), creates
+   * the store, then calls `enterStore(newId)` once; from then on the same transaction works in the
+   * new store, so its roles and first membership are created under Row-Level Security like any
+   * other store data. All of it commits together, or none of it does.
+   */
+  runForNewStore<T>(
+    fn: (tx: TenantTx, enterStore: (storeId: string) => Promise<void>) => Promise<T>,
+    options?: TenantTxOptions,
+  ): Promise<T> {
+    return this.transaction(
+      undefined,
+      this.context.userId,
+      (tx) => {
+        let entered = false;
+        const enterStore = async (storeId: string) => {
+          // Once only: switching stores in the middle of a transaction would mix two stores.
+          if (entered) throw new Error('enterStore may be called only once per transaction.');
+          entered = true;
+          await tx.$executeRaw`SELECT set_config('app.store_id', ${storeId}, true)`;
+        };
+        return fn(tx, enterStore);
+      },
+      options,
+    );
+  }
+
   private transaction<T>(
     storeId: string | undefined,
     userId: string | undefined,
