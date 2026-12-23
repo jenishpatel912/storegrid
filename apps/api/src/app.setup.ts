@@ -1,5 +1,6 @@
 import type { INestApplication } from '@nestjs/common';
 import type { Request, Response } from 'express';
+import cookieParser from 'cookie-parser';
 import { ClsMiddleware } from 'nestjs-cls';
 import { REQUEST_ID_HEADER, resolveRequestId } from './common/request-id.js';
 
@@ -19,4 +20,6 @@ export function setUpApp(app: INestApplication): void {
     },
   });
   app.use(requestContext.use);
+  // Reads the Cookie header into req.cookies (the refresh cookie). Unsigned: the token is its own proof.
+  app.use(cookieParser());
 }

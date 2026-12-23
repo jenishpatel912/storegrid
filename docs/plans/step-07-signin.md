@@ -155,3 +155,15 @@ that belongs to this step:
 1. Approve this plan, so I can start with **7.1 (API basics)**?
 2. Is splitting the login work into Step 7 (sign-up and sign-in), Step 8 (permissions) and Step 9
    (team) fine?
+
+---
+
+## Changes from this plan, made while building
+
+| Piece | Change | Why |
+|---|---|---|
+| 7.3 | Built in two reviews: 7.3a (keys, tokens, login), 7.3b (refresh, logout) | Too much for one review |
+| 7.3b | In the 30-second grace, refresh returns **a new access token only**, not "the current pair" (`step-05-auth.md`) | We keep only the hash of the current refresh token, so it cannot be sent again. The browser already has it: all tabs share one cookie |
+| 7.3b | A refresh secret we **never issued** (a guess) is refused but does **not** end the session. Only the *previous* token coming back after the grace means theft | The session id is readable in every access token (`sid`); otherwise anyone who saw one could sign its owner out |
+| 7.3b | `POST /auth/logout-all` proves who you are with the **refresh cookie** (like logout), not the access token | The sign-in guard comes only in 7.4; the cookie is sent to `/auth` anyway and is protected by the Origin check |
+| 7.3b | No `Origin` header (curl, mobile apps, servers) is allowed; a foreign `Origin` is refused | Only browsers can be tricked into sending a cookie, and browsers always send `Origin` on POST |

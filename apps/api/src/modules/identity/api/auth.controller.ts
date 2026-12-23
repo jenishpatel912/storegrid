@@ -1,17 +1,34 @@
-import { Body, Controller, HttpCode, HttpStatus, Post, Req, Res } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  HttpCode,
+  HttpStatus,
+  Post,
+  Req,
+  Res,
+  UnauthorizedException,
+  UseGuards,
+} from '@nestjs/common';
 import type { Request, Response } from 'express';
-import type { IssuedTokens } from '../application/sessions.service.js';
+import { type IssuedTokens, SessionsService } from '../application/sessions.service.js';
 import { LoginService } from '../application/login.service.js';
 import { type SignUpResult, SignUpService } from '../application/sign-up.service.js';
 import { type LoginInput, loginSchema } from './login.schema.js';
-import { clientInfo, setRefreshCookie } from './refresh-cookie.js';
+import {
+  clearRefreshCookie,
+  clientInfo,
+  refreshTokenOf,
+  setRefreshCookie,
+} from './refresh-cookie.js';
 import { type SignUpInput, signUpSchema } from './sign-up.schema.js';
+import { TrustedOriginGuard } from './trusted-origin.guard.js';
 
 @Controller('auth')
 export class AuthController {
   constructor(
     private readonly signUpService: SignUpService,
     private readonly loginService: LoginService,
+    private readonly sessions: SessionsService,
   ) {}
 
   /** 201 Created: a user and a store now exist, and the new owner is signed in. */
@@ -35,6 +52,40 @@ export class AuthController {
   ) {
     const { user, tokens } = await this.loginService.login(body, clientInfo(req));
     return { ...issue(res, tokens), user: { id: user.id, email: user.email } };
+  }
+
+  /** A new access token for the refresh cookie. The web app calls this when its token expires. */
+  @Post('refresh')
+  @HttpCode(HttpStatus.OK)
+  @UseGuards(TrustedOriginGuard)
+  async refresh(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
+    try {
+      const tokens = await this.sessions.refresh(refreshTokenOf(req));
+      if ('refreshToken' in tokens) return issue(res, tokens);
+      return { accessToken: tokens.accessToken, tokenType: 'Bearer', expiresIn: tokens.expiresIn };
+    } catch (error) {
+      // A dead refresh cookie is useless: tell the browser to drop it.
+      if (error instanceof UnauthorizedException) clearRefreshCookie(res);
+      throw error;
+    }
+  }
+
+  /** Signs out this device. 204 even if already signed out: the result is the same. */
+  @Post('logout')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @UseGuards(TrustedOriginGuard)
+  async logout(@Req() req: Request, @Res({ passthrough: true }) res: Response): Promise<void> {
+    await this.sessions.logout(refreshTokenOf(req));
+    clearRefreshCookie(res);
+  }
+
+  /** Signs out every device ("I lost my phone"). Needs a valid refresh cookie. */
+  @Post('logout-all')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @UseGuards(TrustedOriginGuard)
+  async logoutAll(@Req() req: Request, @Res({ passthrough: true }) res: Response): Promise<void> {
+    await this.sessions.logoutEverywhere(refreshTokenOf(req));
+    clearRefreshCookie(res);
   }
 }
 

@@ -6,6 +6,7 @@ const valid = {
   DATABASE_URL: 'postgresql://app_user:secret@localhost:5432/storegrid',
   AUTH_JWT_PRIVATE_KEY: JSON.stringify(jwk),
   AUTH_JWT_KEY_ID: '2026-12-abc123',
+  WEB_ORIGINS: 'http://localhost:5173, https://admin.example.com/',
 };
 
 describe('parseEnv', () => {
@@ -13,6 +14,7 @@ describe('parseEnv', () => {
     expect(parseEnv(valid)).toEqual({
       ...valid,
       AUTH_JWT_PRIVATE_KEY: jwk,
+      WEB_ORIGINS: ['http://localhost:5173', 'https://admin.example.com'],
       NODE_ENV: 'development',
       PORT: 3000,
     });
@@ -74,5 +76,10 @@ describe('parseEnv', () => {
     const dev = { ...valid, AUTH_JWT_KEY_ID: 'dev-only-2026-12' };
     expect(() => parseEnv({ ...dev, NODE_ENV: 'production' })).toThrow(/AUTH_JWT_KEY_ID/);
     expect(parseEnv(dev).AUTH_JWT_KEY_ID).toBe('dev-only-2026-12');
+  });
+
+  it('needs at least one valid web origin', () => {
+    expect(() => parseEnv({ ...valid, WEB_ORIGINS: '' })).toThrow(/WEB_ORIGINS/);
+    expect(() => parseEnv({ ...valid, WEB_ORIGINS: 'not a url' })).toThrow(/WEB_ORIGINS/);
   });
 });

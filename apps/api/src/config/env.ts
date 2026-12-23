@@ -33,6 +33,17 @@ const envSchema = z
     AUTH_JWT_PRIVATE_KEY: ed25519PrivateJwk,
     // Written into each token header (kid), so keys can be rotated later without signing anyone out.
     AUTH_JWT_KEY_ID: z.string().regex(/^[\w.-]{1,64}$/),
+    // Our own web apps (comma-separated), e.g. "https://storegrid.com,https://admin.storegrid.com".
+    // Only these may call the endpoints that use the refresh cookie (CSRF protection).
+    WEB_ORIGINS: z
+      .string()
+      .transform((list) =>
+        list
+          .split(',')
+          .map((origin) => origin.trim())
+          .filter(Boolean),
+      )
+      .pipe(z.array(z.url().transform((url) => new URL(url).origin)).min(1)),
   })
   // The development key is in git, so anyone could sign tokens with it.
   .refine((env) => env.NODE_ENV !== 'production' || !env.AUTH_JWT_KEY_ID.startsWith('dev-only'), {

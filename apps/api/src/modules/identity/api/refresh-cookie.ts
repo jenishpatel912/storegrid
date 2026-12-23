@@ -20,6 +20,21 @@ export function setRefreshCookie(res: Response, token: string, expiresAt: Date):
   });
 }
 
+/** Removes the cookie: same name and path, or the browser keeps it. */
+export function clearRefreshCookie(res: Response): void {
+  res.clearCookie(REFRESH_COOKIE, {
+    httpOnly: true,
+    secure: true,
+    sameSite: 'strict',
+    path: REFRESH_COOKIE_PATH,
+  });
+}
+
+/** The refresh token the browser sent, if any. */
+export function refreshTokenOf(req: Request): unknown {
+  return (req.cookies as Record<string, unknown> | undefined)?.[REFRESH_COOKIE];
+}
+
 export function clientInfo(req: Request): ClientInfo {
   return {
     userAgent: req.get('user-agent')?.slice(0, 512) ?? null,
