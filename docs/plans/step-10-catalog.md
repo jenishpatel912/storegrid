@@ -81,7 +81,7 @@ Staff have both (Step 7); a custom role like "Picker" (`orders:read` only) sees 
 
 | Decision | Why |
 |---|---|
-| Newest first, 50 per page, cursor paging (`?after=<id>`, answer has `nextCursor`) | The same pattern as the admin store list (Step 8). Stays fast with 100,000 products: the index `(store_id, created_at DESC)` exists |
+| Newest first, 50 per page, cursor paging (`?after=<id>`, answer has `nextCursor`) | The same pattern as the admin store list (Step 8). Ids are UUIDv7, which begin with their creation time, so "newest first" is "highest id first" and the cursor is "ids below the last one". The index `(store_id, id)` serves it directly, so it stays fast with 100,000 products (decided in 10.1; the plan first named the `created_at` index) |
 | `?status=draft\|active\|archived` filter | The dashboard's tabs |
 | Each list row has the variant count, lowest and highest price and total stock, not every variant | A list of 50 products stays small; the product page loads the variants |
 
