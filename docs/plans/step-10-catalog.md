@@ -161,3 +161,20 @@ and checkout (Step 12) will ask for what they need, in their own plans.
 
 1. **Stock changes:** add or remove (`+5`, `-1`), the recommendation (approved with the plan).
 2. **Approved;** start with 10.1.
+
+## Decided while building
+
+**10.1**
+- Paging is on the UUIDv7 id (see the list row in Decisions), not on `created_at`.
+
+**10.2**
+- **Every change answers with the whole product**, the new version included, so the page can
+  keep editing without reloading. So deleting a variant answers **200** with the product, not 204.
+- **`DELETE` has no body:** its version comes in the query, `…/variants/{id}?version=3`. A stale
+  one names the field `{ in: 'query', field: 'version' }`.
+- **A refused change leaves the version where it was.** The version moves in the same transaction
+  as the change, so a taken SKU or URL name, a 404 variant or "the last variant" undoes both.
+- **The version update also locks the product row** until the transaction ends. So the variant
+  limit (100) and "at least one variant" are counted while no one else can change the product.
+- A variant of another product, through this product's URL: **404**, like an unknown one.
+- A `PATCH` must change something: only `{ "version": 3 }` → 400.

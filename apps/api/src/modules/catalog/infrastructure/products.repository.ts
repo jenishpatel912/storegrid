@@ -93,6 +93,73 @@ export class ProductsRepository {
     }
   }
 
+  /**
+   * Optimistic locking (R8): moves the version on, and applies `changes`, **only if** the product
+   * is still at `version`. 0 rows means someone saved first (or the product does not exist).
+   * The UPDATE also locks the product row until the transaction ends: two changes to one product
+   * run one after the other, so the second one finds the version already moved on.
+   */
+  async updateIfVersion(
+    tx: TenantTx,
+    storeId: string,
+    id: string,
+    version: number,
+    changes: Partial<Pick<ProductRecord, 'title' | 'slug' | 'description' | 'status'>> = {},
+  ): Promise<number | { taken: Taken }> {
+    try {
+      const { count } = await tx.product.updateMany({
+        where: { id, storeId, version },
+        data: { ...changes, version: { increment: 1 }, updatedAt: new Date() },
+      });
+      return count;
+    } catch (error) {
+      if (uniqueViolation(error) === 'products_store_id_slug_key') return { taken: 'slug' };
+      throw error;
+    }
+  }
+
+  async exists(tx: TenantTx, storeId: string, id: string): Promise<boolean> {
+    return (await tx.product.count({ where: { id, storeId } })) > 0;
+  }
+
+  async variantCount(tx: TenantTx, storeId: string, productId: string): Promise<number> {
+    return tx.productVariant.count({ where: { storeId, productId } });
+  }
+
+  /** False when the SKU is already used in this store. */
+  async insertVariant(
+    tx: TenantTx,
+    variant: Omit<VariantRecord, 'id'> & { storeId: string; productId: string },
+  ): Promise<boolean> {
+    return whenSkuFree(async () => {
+      await tx.productVariant.create({ data: variant, select: { id: true } });
+    });
+  }
+
+  /** The number of variants changed (0: not a variant of this product), or false: SKU taken. */
+  async updateVariant(
+    tx: TenantTx,
+    where: { storeId: string; productId: string; id: string },
+    changes: Partial<Pick<VariantRecord, 'title' | 'sku' | 'priceCents'>>,
+  ): Promise<number | false> {
+    let count = 0;
+    const free = await whenSkuFree(async () => {
+      ({ count } = await tx.productVariant.updateMany({
+        where,
+        data: { ...changes, updatedAt: new Date() },
+      }));
+    });
+    return free ? count : false;
+  }
+
+  /** The number of variants deleted: 0 when it is not a variant of this product. */
+  async deleteVariant(
+    tx: TenantTx,
+    where: { storeId: string; productId: string; id: string },
+  ): Promise<number> {
+    return (await tx.productVariant.deleteMany({ where })).count;
+  }
+
   async slugExists(tx: TenantTx, storeId: string, slug: string): Promise<boolean> {
     return (await tx.product.count({ where: { storeId, slug } })) > 0;
   }
@@ -155,5 +222,16 @@ export class ProductsRepository {
         totalStock: s?._sum.stockQuantity ?? 0,
       };
     });
+  }
+}
+
+/** Runs the write; false if it broke "one SKU per store" (the unique index decides). */
+async function whenSkuFree(write: () => Promise<void>): Promise<boolean> {
+  try {
+    await write();
+    return true;
+  } catch (error) {
+    if (uniqueViolation(error) === 'product_variants_store_id_sku_key') return false;
+    throw error;
   }
 }

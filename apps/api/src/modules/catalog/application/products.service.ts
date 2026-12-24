@@ -1,8 +1,14 @@
-import { HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
+import { ConflictException, HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
 import { type FieldError, FieldErrorsException } from '../../../common/field-errors.exception.js';
 import { StoreContext } from '../../../platform/database/store-context.js';
 import { TenantDb, type TenantTx } from '../../../platform/database/tenant-db.js';
-import type { CreateProductInput } from '../api/product.schemas.js';
+import {
+  type AddVariantInput,
+  type CreateProductInput,
+  MAX_VARIANTS,
+  type UpdateProductInput,
+  type UpdateVariantInput,
+} from '../api/product.schemas.js';
 import { slugFromTitle } from '../domain/slug.js';
 import {
   type ProductRecord,
@@ -12,6 +18,12 @@ import {
 import type { ProductStatus } from '../../../generated/prisma/enums.js';
 
 export const PRODUCT_PAGE_SIZE = 50;
+
+/** The version the person loaded, and where they sent it (for the field error). */
+interface VersionSource {
+  version: number;
+  in: 'body' | 'query';
+}
 
 export interface ProductPage {
   products: ProductSummary[];
@@ -93,6 +105,109 @@ export class ProductsService {
   get(productId: string): Promise<ProductRecord> {
     const storeId = this.context.requireStoreId();
     return this.tenantDb.run((tx) => this.mustFind(tx, storeId, productId));
+  }
+
+  /** Title, URL name, description or status (R5), from the version the person loaded (R8). */
+  update(productId: string, input: UpdateProductInput): Promise<ProductRecord> {
+    const { version, ...changes } = input;
+    return this.change(productId, async (tx) => {
+      await this.claim(tx, productId, { version, in: 'body' }, changes);
+    });
+  }
+
+  async addVariant(productId: string, input: AddVariantInput): Promise<ProductRecord> {
+    const { version, ...variant } = input;
+    return this.change(productId, async (tx, storeId) => {
+      await this.claim(tx, productId, { version, in: 'body' });
+      // Counted after the claim: the product row is locked, so no one else adds one meanwhile.
+      if ((await this.products.variantCount(tx, storeId, productId)) >= MAX_VARIANTS) {
+        throw new ConflictException(`A product can have at most ${MAX_VARIANTS} variants.`);
+      }
+      const saved = await this.products.insertVariant(tx, { ...variant, storeId, productId });
+      if (!saved) throw conflict([skuTaken('sku')]);
+    });
+  }
+
+  updateVariant(
+    productId: string,
+    variantId: string,
+    input: UpdateVariantInput,
+  ): Promise<ProductRecord> {
+    const { version, ...changes } = input;
+    return this.change(productId, async (tx, storeId) => {
+      await this.claim(tx, productId, { version, in: 'body' });
+      const result = await this.products.updateVariant(
+        tx,
+        { storeId, productId, id: variantId },
+        changes,
+      );
+      if (result === false) throw conflict([skuTaken('sku')]);
+      if (result === 0) throw new NotFoundException('Variant not found.');
+    });
+  }
+
+  /**
+   * R6: the last variant cannot go. Deleted first, then "is one left?" is checked: if not, the
+   * error rolls the delete back. The claim locked the product, so two people deleting the last
+   * two variants at once cannot both win: the second one's version is already stale.
+   */
+  deleteVariant(productId: string, variantId: string, version: number): Promise<ProductRecord> {
+    return this.change(productId, async (tx, storeId) => {
+      await this.claim(tx, productId, { version, in: 'query' });
+      const deleted = await this.products.deleteVariant(tx, { storeId, productId, id: variantId });
+      if (deleted === 0) throw new NotFoundException('Variant not found.');
+      if ((await this.products.variantCount(tx, storeId, productId)) === 0) {
+        throw new ConflictException('A product needs at least one variant.');
+      }
+    });
+  }
+
+  /** One change to a product: its steps, in one transaction, then the product as it is now. */
+  private change(
+    productId: string,
+    steps: (tx: TenantTx, storeId: string) => Promise<void>,
+  ): Promise<ProductRecord> {
+    const storeId = this.context.requireStoreId();
+    return this.tenantDb.run(async (tx) => {
+      await steps(tx, storeId);
+      return this.mustFind(tx, storeId, productId);
+    });
+  }
+
+  /**
+   * "I am changing the product I loaded at this version": moves the version on, or answers
+   * 404 (no such product here) or 409 (someone saved first, with the version it is at now).
+   */
+  private async claim(
+    tx: TenantTx,
+    productId: string,
+    loaded: VersionSource,
+    changes: Omit<UpdateProductInput, 'version'> = {},
+  ): Promise<void> {
+    const storeId = this.context.requireStoreId();
+    const result = await this.products.updateIfVersion(
+      tx,
+      storeId,
+      productId,
+      loaded.version,
+      changes,
+    );
+    if (typeof result === 'object') throw conflict([SLUG_TAKEN]);
+    if (result === 1) return;
+
+    const current = await this.products.findById(tx, storeId, productId);
+    if (!current) throw new NotFoundException('Product not found.');
+    throw new FieldErrorsException(
+      HttpStatus.CONFLICT,
+      'This product was changed by someone else. Reload it to see the changes.',
+      [
+        {
+          in: loaded.in,
+          field: 'version',
+          message: `The product is now at version ${current.version}.`,
+        },
+      ],
+    );
   }
 
   private async rejectTaken(tx: TenantTx, storeId: string, slug: string, skus: string[]) {

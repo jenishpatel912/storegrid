@@ -1,13 +1,22 @@
-import { Body, Controller, Get, Param, Post, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Patch, Post, Query } from '@nestjs/common';
 import { RequirePermission } from '../../access/api/store-access.decorators.js';
 import { ProductsService } from '../application/products.service.js';
 import type { ProductRecord, ProductSummary } from '../infrastructure/products.repository.js';
 import {
+  type AddVariantInput,
+  addVariantSchema,
   type CreateProductInput,
   createProductSchema,
   type ListProductsQuery,
   listProductsQuerySchema,
   productIdSchema,
+  type UpdateProductInput,
+  updateProductSchema,
+  type UpdateVariantInput,
+  updateVariantSchema,
+  variantIdSchema,
+  type VersionQuery,
+  versionQuerySchema,
 } from './product.schemas.js';
 
 /** The merchant dashboard's products. The store guard checks :storeId and the permission. */
@@ -32,6 +41,47 @@ export class ProductsController {
   @RequirePermission('products:write')
   async create(@Body({ schema: createProductSchema }) body: CreateProductInput) {
     return toView(await this.products.create(body));
+  }
+
+  // Every change below answers with the whole product, so the page gets the new version.
+
+  @Patch(':productId')
+  @RequirePermission('products:write')
+  async update(
+    @Param('productId', { schema: productIdSchema }) productId: string,
+    @Body({ schema: updateProductSchema }) body: UpdateProductInput,
+  ) {
+    return toView(await this.products.update(productId, body));
+  }
+
+  @Post(':productId/variants')
+  @RequirePermission('products:write')
+  async addVariant(
+    @Param('productId', { schema: productIdSchema }) productId: string,
+    @Body({ schema: addVariantSchema }) body: AddVariantInput,
+  ) {
+    return toView(await this.products.addVariant(productId, body));
+  }
+
+  @Patch(':productId/variants/:variantId')
+  @RequirePermission('products:write')
+  async updateVariant(
+    @Param('productId', { schema: productIdSchema }) productId: string,
+    @Param('variantId', { schema: variantIdSchema }) variantId: string,
+    @Body({ schema: updateVariantSchema }) body: UpdateVariantInput,
+  ) {
+    return toView(await this.products.updateVariant(productId, variantId, body));
+  }
+
+  /** 200 with the product, not 204: the page needs the product's new version. */
+  @Delete(':productId/variants/:variantId')
+  @RequirePermission('products:write')
+  async deleteVariant(
+    @Param('productId', { schema: productIdSchema }) productId: string,
+    @Param('variantId', { schema: variantIdSchema }) variantId: string,
+    @Query({ schema: versionQuerySchema }) query: VersionQuery,
+  ) {
+    return toView(await this.products.deleteVariant(productId, variantId, query.version));
   }
 }
 
