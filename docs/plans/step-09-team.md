@@ -129,6 +129,15 @@ check-then-act race as in 8.3. So changing or removing an Owner runs in one tran
 takes a **lock for this store's Owners** (an advisory lock on the store id), then counts the Owners,
 then changes. The second change waits, recounts, and is refused: **409** "A store needs at least one Owner."
 
+Decided while building 9.2:
+
+| Decision | Why |
+|---|---|
+| The members list comes whole, no pages | A store's team is the people who run it, not its customers: small. The `{ members }` shape leaves room for `nextCursor` later |
+| The members lock is taken for **every** member change, not only for Owners | Simple and cheap (one store waits, others never do); no "is this an Owner change?" branch to get wrong |
+| A role id in the body that this store does not have → **404** "Role not found." | The same answer as the role routes |
+| In a race, the loser may get **403** instead of 409 | It waits for the lock, then finds it lost its own rights (demoted or removed). Either way exactly one change wins and one Owner is left |
+
 ### Invitations
 
 | Decision | Why |

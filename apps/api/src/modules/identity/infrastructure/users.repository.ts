@@ -21,6 +21,14 @@ export class UsersRepository {
     });
   }
 
+  /** Several users by id; ids that do not exist are left out. */
+  async findManyByIds(ids: string[]): Promise<UserRecord[]> {
+    return this.prisma.user.findMany({
+      where: { id: { in: ids } },
+      select: { id: true, email: true },
+    });
+  }
+
   /** For sign-in only: the one place the password hash is read. */
   async findCredentials(email: string): Promise<(UserRecord & { passwordHash: string }) | null> {
     return this.prisma.user.findUnique({

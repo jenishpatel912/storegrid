@@ -11,7 +11,9 @@ export type AuditAction =
   | 'admin.store.read'
   | 'store.role.created'
   | 'store.role.updated'
-  | 'store.role.deleted';
+  | 'store.role.deleted'
+  | 'store.member.role_changed'
+  | 'store.member.removed';
 
 export interface AuditDetails {
   storeId?: string;

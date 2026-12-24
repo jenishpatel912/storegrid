@@ -12,6 +12,7 @@ import { MyStoresService } from './application/my-stores.service.js';
 import { ProfileService } from './application/profile.service.js';
 import { SessionsService } from './application/sessions.service.js';
 import { SignUpService } from './application/sign-up.service.js';
+import { UsersService } from './application/users.service.js';
 import { AccessTokens } from './infrastructure/access-tokens.js';
 import { PasswordHasher } from './infrastructure/password-hasher.js';
 import { SessionsRepository } from './infrastructure/sessions.repository.js';
@@ -31,10 +32,13 @@ import { UsersRepository } from './infrastructure/users.repository.js';
     SuperAdminSeedService,
     LoginService,
     SessionsService,
+    UsersService,
     PasswordHasher,
     AccessTokens,
     UsersRepository,
     SessionsRepository,
   ],
+  // UsersService: emails for the team module (members list), without the password hash.
+  exports: [UsersService],
 })
 export class IdentityModule {}

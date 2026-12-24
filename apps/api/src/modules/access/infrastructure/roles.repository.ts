@@ -83,6 +83,12 @@ export class RolesRepository {
     return toRecord(row);
   }
 
+  /** A role of the store `tx` is in, or null (RLS hides other stores' roles). No lock. */
+  async findById(tx: TenantTx, roleId: string): Promise<RoleRecord | null> {
+    const row = await tx.role.findUnique({ where: { id: roleId }, select: ROLE_FIELDS });
+    return row && toRecord(row);
+  }
+
   /** Changes the name and/or the permission list. False when the new name is taken. */
   async update(
     tx: TenantTx,
