@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { ProductStatus } from '../../../generated/prisma/enums.js';
-import { uniqueViolation } from '../../../platform/database/prisma-errors.js';
+import { foreignKeyViolation, uniqueViolation } from '../../../platform/database/prisma-errors.js';
 import type { TenantTx } from '../../../platform/database/tenant-db.js';
 
 export interface VariantRecord {
@@ -57,6 +57,13 @@ const VARIANT_FIELDS = {
   priceCents: true,
   stockQuantity: true,
 } as const;
+
+/** A variant, always found through its store and its product. */
+export interface VariantKey {
+  storeId: string;
+  productId: string;
+  id: string;
+}
 
 /** Which unique rule a write broke, so the caller can name the field. */
 export type Taken = 'slug' | 'sku';
@@ -139,7 +146,7 @@ export class ProductsRepository {
   /** The number of variants changed (0: not a variant of this product), or false: SKU taken. */
   async updateVariant(
     tx: TenantTx,
-    where: { storeId: string; productId: string; id: string },
+    where: VariantKey,
     changes: Partial<Pick<VariantRecord, 'title' | 'sku' | 'priceCents'>>,
   ): Promise<number | false> {
     let count = 0;
@@ -152,12 +159,51 @@ export class ProductsRepository {
     return free ? count : false;
   }
 
-  /** The number of variants deleted: 0 when it is not a variant of this product. */
-  async deleteVariant(
+  /**
+   * The number of variants deleted (0: not a variant of this product), or 'ordered': an order
+   * points to it, and the database keeps it (order_items → variant is ON DELETE RESTRICT).
+   */
+  async deleteVariant(tx: TenantTx, where: VariantKey): Promise<number | 'ordered'> {
+    return whenNotOrdered(async () => (await tx.productVariant.deleteMany({ where })).count);
+  }
+
+  /**
+   * Deletes the product **only if** it is still at `version` (as updateIfVersion). Its variants
+   * go with it (CASCADE), and with them any cart lines; 'ordered' if one of them was ordered.
+   */
+  async deleteIfVersion(
     tx: TenantTx,
-    where: { storeId: string; productId: string; id: string },
-  ): Promise<number> {
-    return (await tx.productVariant.deleteMany({ where })).count;
+    storeId: string,
+    id: string,
+    version: number,
+  ): Promise<number | 'ordered'> {
+    return whenNotOrdered(
+      async () => (await tx.product.deleteMany({ where: { id, storeId, version } })).count,
+    );
+  }
+
+  /**
+   * R7: `stock = stock + change` in **one** UPDATE, and only if the result stays within 0..max
+   * (`stock >= -change` is `stock + change >= 0`). The database does the sum while it holds the
+   * row, so two adjustments at once both count. The new stock, or null if nothing was changed.
+   */
+  async adjustStock(
+    tx: TenantTx,
+    where: VariantKey,
+    change: number,
+    max: number,
+  ): Promise<number | null> {
+    const { count } = await tx.productVariant.updateMany({
+      where: { ...where, stockQuantity: { gte: -change, lte: max - change } },
+      data: { stockQuantity: { increment: change }, updatedAt: new Date() },
+    });
+    // Read under the row lock the UPDATE took: no one else can change it before we commit.
+    return count === 0 ? null : this.stockOf(tx, where);
+  }
+
+  async stockOf(tx: TenantTx, where: VariantKey): Promise<number | null> {
+    const row = await tx.productVariant.findFirst({ where, select: { stockQuantity: true } });
+    return row?.stockQuantity ?? null;
   }
 
   async slugExists(tx: TenantTx, storeId: string, slug: string): Promise<boolean> {
@@ -232,6 +278,16 @@ async function whenSkuFree(write: () => Promise<void>): Promise<boolean> {
     return true;
   } catch (error) {
     if (uniqueViolation(error) === 'product_variants_store_id_sku_key') return false;
+    throw error;
+  }
+}
+
+/** Runs the delete; 'ordered' if an order still points to a variant it would delete. */
+async function whenNotOrdered(remove: () => Promise<number>): Promise<number | 'ordered'> {
+  try {
+    return await remove();
+  } catch (error) {
+    if (foreignKeyViolation(error)) return 'ordered';
     throw error;
   }
 }

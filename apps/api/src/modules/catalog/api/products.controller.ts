@@ -1,6 +1,18 @@
-import { Body, Controller, Delete, Get, Param, Patch, Post, Query } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Param,
+  Patch,
+  Post,
+  Query,
+} from '@nestjs/common';
 import { RequirePermission } from '../../access/api/store-access.decorators.js';
 import { ProductsService } from '../application/products.service.js';
+import { StockService } from '../application/stock.service.js';
 import type { ProductRecord, ProductSummary } from '../infrastructure/products.repository.js';
 import {
   type AddVariantInput,
@@ -10,6 +22,8 @@ import {
   type ListProductsQuery,
   listProductsQuerySchema,
   productIdSchema,
+  type StockAdjustmentInput,
+  stockAdjustmentSchema,
   type UpdateProductInput,
   updateProductSchema,
   type UpdateVariantInput,
@@ -22,7 +36,10 @@ import {
 /** The merchant dashboard's products. The store guard checks :storeId and the permission. */
 @Controller('stores/:storeId/products')
 export class ProductsController {
-  constructor(private readonly products: ProductsService) {}
+  constructor(
+    private readonly products: ProductsService,
+    private readonly stock: StockService,
+  ) {}
 
   @Get()
   @RequirePermission('products:read')
@@ -82,6 +99,29 @@ export class ProductsController {
     @Query({ schema: versionQuerySchema }) query: VersionQuery,
   ) {
     return toView(await this.products.deleteVariant(productId, variantId, query.version));
+  }
+
+  /** 204: the product is gone, there is nothing to send back. */
+  @Delete(':productId')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @RequirePermission('products:write')
+  async delete(
+    @Param('productId', { schema: productIdSchema }) productId: string,
+    @Query({ schema: versionQuerySchema }) query: VersionQuery,
+  ): Promise<void> {
+    await this.products.delete(productId, query.version);
+  }
+
+  /** 200, not 201: nothing new is stored, the stock number changes. Not tied to the version. */
+  @Post(':productId/variants/:variantId/stock-adjustments')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission('products:write')
+  adjustStock(
+    @Param('productId', { schema: productIdSchema }) productId: string,
+    @Param('variantId', { schema: variantIdSchema }) variantId: string,
+    @Body({ schema: stockAdjustmentSchema }) body: StockAdjustmentInput,
+  ) {
+    return this.stock.adjust(productId, variantId, body.change);
   }
 }
 

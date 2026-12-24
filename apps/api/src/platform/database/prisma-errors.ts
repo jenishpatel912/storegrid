@@ -19,3 +19,11 @@ export function uniqueViolation(error: unknown): string | undefined {
 interface UniqueViolationMeta {
   driverAdapterError?: { cause?: { constraint?: { index?: string } } };
 }
+
+/**
+ * True if `error` is a foreign-key violation: the row is still pointed to by a row that must not
+ * lose it (ON DELETE RESTRICT), e.g. a variant that appears in an order.
+ */
+export function foreignKeyViolation(error: unknown): boolean {
+  return error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2003';
+}

@@ -3,6 +3,7 @@ import { DatabaseModule } from '../../platform/database/database.module.js';
 import { AccessModule } from '../access/access.module.js';
 import { ProductsController } from './api/products.controller.js';
 import { ProductsService } from './application/products.service.js';
+import { StockService } from './application/stock.service.js';
 import { ProductsRepository } from './infrastructure/products.repository.js';
 
 /**
@@ -13,6 +14,6 @@ import { ProductsRepository } from './infrastructure/products.repository.js';
   // AccessModule: the guard behind @RequirePermission.
   imports: [DatabaseModule, AccessModule],
   controllers: [ProductsController],
-  providers: [ProductsService, ProductsRepository],
+  providers: [ProductsService, StockService, ProductsRepository],
 })
 export class CatalogModule {}

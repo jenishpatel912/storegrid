@@ -3,6 +3,7 @@ import { PRODUCT_SLUG_MAX, PRODUCT_SLUG_PATTERN } from '../domain/slug.js';
 
 export const PRODUCT_STATUSES = ['draft', 'active', 'archived'] as const;
 export const MAX_VARIANTS = 100;
+export const MAX_STOCK = 1_000_000;
 
 export const productIdSchema = z.uuid();
 export const variantIdSchema = z.uuid();
@@ -29,7 +30,7 @@ const sku = z
   .max(64)
   .regex(/^[A-Z0-9][A-Z0-9._-]*$/, { message: 'Use letters, digits, dots, dashes, underscores' });
 const priceCents = z.int().min(0).max(100_000_000);
-const stockQuantity = z.int().min(0).max(1_000_000);
+const stockQuantity = z.int().min(0).max(MAX_STOCK);
 
 const newVariant = {
   title: variantTitle,
@@ -93,6 +94,15 @@ export const updateVariantSchema = z
   })
   .refine(changesSomething, NOTHING_TO_CHANGE);
 
+/** `+5` adds five, `-1` removes one (R7): never "set to", so it cannot undo a sale. */
+export const stockAdjustmentSchema = z.strictObject({
+  change: z
+    .int()
+    .min(-MAX_STOCK)
+    .max(MAX_STOCK)
+    .refine((n) => n !== 0, { message: 'Use a positive or negative number, not 0' }),
+});
+
 /** DELETE has no body, so the version comes in the query: `?version=3`. */
 export const versionQuerySchema = z.strictObject({ version: z.coerce.number().pipe(version) });
 
@@ -106,5 +116,6 @@ export type CreateProductInput = z.infer<typeof createProductSchema>;
 export type UpdateProductInput = z.infer<typeof updateProductSchema>;
 export type AddVariantInput = z.infer<typeof addVariantSchema>;
 export type UpdateVariantInput = z.infer<typeof updateVariantSchema>;
+export type StockAdjustmentInput = z.infer<typeof stockAdjustmentSchema>;
 export type VersionQuery = z.infer<typeof versionQuerySchema>;
 export type ListProductsQuery = z.infer<typeof listProductsQuerySchema>;

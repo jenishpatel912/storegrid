@@ -155,10 +155,24 @@ export class ProductsService {
     return this.change(productId, async (tx, storeId) => {
       await this.claim(tx, productId, { version, in: 'query' });
       const deleted = await this.products.deleteVariant(tx, { storeId, productId, id: variantId });
+      if (deleted === 'ordered') throw ordered('This variant');
       if (deleted === 0) throw new NotFoundException('Variant not found.');
       if ((await this.products.variantCount(tx, storeId, productId)) === 0) {
         throw new ConflictException('A product needs at least one variant.');
       }
+    });
+  }
+
+  /**
+   * The product and its variants, from the version the person loaded. Once it has been ordered
+   * it stays (past orders point to it): the merchant archives it instead.
+   */
+  async delete(productId: string, version: number): Promise<void> {
+    const storeId = this.context.requireStoreId();
+    await this.tenantDb.run(async (tx) => {
+      const deleted = await this.products.deleteIfVersion(tx, storeId, productId, version);
+      if (deleted === 'ordered') throw ordered('This product');
+      if (deleted === 0) await this.refuseStale(tx, productId, { version, in: 'query' });
     });
   }
 
@@ -193,8 +207,16 @@ export class ProductsService {
       changes,
     );
     if (typeof result === 'object') throw conflict([SLUG_TAKEN]);
-    if (result === 1) return;
+    if (result === 0) await this.refuseStale(tx, productId, loaded);
+  }
 
+  /** Nothing matched "this product at this version": 404 if there is no such product, else 409. */
+  private async refuseStale(
+    tx: TenantTx,
+    productId: string,
+    loaded: VersionSource,
+  ): Promise<never> {
+    const storeId = this.context.requireStoreId();
     const current = await this.products.findById(tx, storeId, productId);
     if (!current) throw new NotFoundException('Product not found.');
     throw new FieldErrorsException(
@@ -233,4 +255,8 @@ function skuTaken(field: string): FieldError {
 
 function conflict(errors: FieldError[]): FieldErrorsException {
   return new FieldErrorsException(HttpStatus.CONFLICT, 'Already in use.', errors);
+}
+
+function ordered(what: string): ConflictException {
+  return new ConflictException(`${what} has orders. Archive the product instead.`);
 }

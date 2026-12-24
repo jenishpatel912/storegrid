@@ -1,6 +1,6 @@
 # Step 10: Catalog (products, variants, stock)
 
-**Status:** approved (2026-12-24). Technical choices made by Claude at the user's request
+**Status:** built (10.1 to 10.3, 2026-12-24), waiting for review. Approved 2026-12-24. Technical choices made by Claude at the user's request
 (scalable, robust, production grade); the product answer is at the end.
 
 **What this builds:** the merchant side of products (R5–R8). A merchant creates a product with its
@@ -178,3 +178,15 @@ and checkout (Step 12) will ask for what they need, in their own plans.
   limit (100) and "at least one variant" are counted while no one else can change the product.
 - A variant of another product, through this product's URL: **404**, like an unknown one.
 - A `PATCH` must change something: only `{ "version": 3 }` → 400.
+
+**10.3**
+- **The stock rule is in the UPDATE's WHERE** (`stock >= -change AND stock <= 1,000,000 - change`),
+  not left to the database CHECK. Still one statement; when nothing matched, we read the stock to
+  say why. A broken CHECK would abort the transaction; the CHECK stays as the last guard.
+- **At most 1,000,000 in stock** (the create limit) → 409 "At most 1000000 can be in stock."
+- `change` is a whole number from −1,000,000 to 1,000,000, never 0 (400).
+- The adjustment answers **200** `{ variantId, stockQuantity }`, not 201: nothing new is stored.
+- Deleting a product answers **204**. Two deletes at once: one 204, the other 404 (it is gone).
+- **An ordered variant cannot be deleted either** (this applies to the 10.2 route too): 409
+  "This variant has orders. Archive the product instead." The database's RESTRICT decides; we
+  read its foreign-key error (`foreignKeyViolation`, next to `uniqueViolation`).
