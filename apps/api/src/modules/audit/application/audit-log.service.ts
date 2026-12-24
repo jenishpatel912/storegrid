@@ -1,11 +1,23 @@
 import { Injectable } from '@nestjs/common';
 import { ClsService } from 'nestjs-cls';
+import type { Prisma } from '../../../generated/prisma/client.js';
 import { StoreContext } from '../../../platform/database/store-context.js';
 import type { TenantTx } from '../../../platform/database/tenant-db.js';
 import { AuditLogsRepository } from '../infrastructure/audit-logs.repository.js';
 
 /** Every action worth a permanent record. A union, so a typo does not compile. */
-export type AuditAction = 'admin.stores.list' | 'admin.store.read';
+export type AuditAction =
+  | 'admin.stores.list'
+  | 'admin.store.read'
+  | 'store.role.created'
+  | 'store.role.updated'
+  | 'store.role.deleted';
+
+export interface AuditDetails {
+  storeId?: string;
+  /** What was changed, e.g. `{ roleId, name, permissions }`. Stored in `metadata`. */
+  data?: Prisma.InputJsonObject;
+}
 
 /**
  * "Who did what, when, in which store." Other modules call `record` inside the same transaction
@@ -20,7 +32,7 @@ export class AuditLog {
     private readonly cls: ClsService,
   ) {}
 
-  async record(tx: TenantTx, action: AuditAction, details: { storeId?: string } = {}) {
+  async record(tx: TenantTx, action: AuditAction, details: AuditDetails = {}) {
     const actorUserId = this.context.userId;
     if (!actorUserId) throw new Error('An audit entry needs a signed-in user.');
     await this.repository.insert(tx, {
@@ -28,7 +40,7 @@ export class AuditLog {
       action,
       storeId: details.storeId ?? null,
       // The request id links the entry to the API's log lines for the same request.
-      metadata: { requestId: this.cls.getId() },
+      metadata: { ...details.data, requestId: this.cls.getId() },
     });
   }
 }

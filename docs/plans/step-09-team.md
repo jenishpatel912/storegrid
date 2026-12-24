@@ -64,6 +64,15 @@ and when it was accepted) goes to `audit_logs`, which nobody can change or erase
 | Drop `accepted_at` from `store_invitations` and `platform_invitations` | Waiting invites only: it would always be empty |
 | Replace the partial unique index `(store_id, email) WHERE accepted_at IS NULL` with a plain `UNIQUE (store_id, email)` (platform: `UNIQUE (email)`) | No "not accepted" condition left |
 
+**Bug fix found in 9.1 (migration `20261224090000_own_rows_only_outside_store`).** The "your own
+rows" policies (`own_memberships` from Step 4, `own_roles` and `own_role_permissions` from 8.2) were
+meant for requests with no store set (`GET /me/stores`). Policies are combined with OR, so inside a
+store they also showed the user's own rows from **other** stores: listing acme's roles showed the
+Owner role of the caller's own shop, and "my permissions in acme" could include that Owner role's
+permissions. Each policy now applies only when no store is set; inside a store, `store_isolation`
+alone decides. An isolation test now checks every store table with a signed-in user who is also a
+member of another store.
+
 Then `RESTRICT` means exactly the rule we want: a role cannot be deleted while someone holds it or a
 waiting invite uses it. The migration comes with piece 9.3 (the first code that writes invitations),
 and the Step 3 schema plan is updated to match then.

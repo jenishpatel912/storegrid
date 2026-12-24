@@ -40,6 +40,15 @@ export class MembershipsRepository {
     return found !== null;
   }
 
+  /** The permissions of the user's role in the store `tx` is in; empty if not a member. */
+  async permissionsOf(tx: TenantTx, storeId: string, userId: string): Promise<StorePermission[]> {
+    const rows = await tx.rolePermission.findMany({
+      where: { role: { memberships: { some: { storeId, userId } } } },
+      select: { permissionKey: true },
+    });
+    return rows.map((row) => row.permissionKey as StorePermission);
+  }
+
   /** How many people are members of the store `tx` is in (Row-Level Security picks the store). */
   async countInStore(tx: TenantTx): Promise<number> {
     return tx.membership.count();
