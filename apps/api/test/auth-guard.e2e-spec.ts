@@ -12,6 +12,7 @@ import { AppModule } from '../src/app.module.js';
 import { setUpApp } from '../src/app.setup.js';
 import { IS_PUBLIC } from '../src/common/public.decorator.js';
 import { SIGNED_IN } from '../src/common/signed-in.decorator.js';
+import { PLATFORM_ACCESS } from '../src/modules/access/api/platform-access.rule.js';
 import { STORE_ACCESS } from '../src/modules/access/api/store-access.rule.js';
 import type { PrismaClient } from '../src/generated/prisma/client.js';
 import { PRISMA } from '../src/platform/database/prisma.js';
@@ -32,7 +33,11 @@ const PUBLIC_ROUTES = [
 ];
 
 /** The labels that say who may call a locked route. Each locked route needs exactly one. */
-const ACCESS_RULES = { signedIn: SIGNED_IN, store: STORE_ACCESS } as const;
+const ACCESS_RULES = {
+  signedIn: SIGNED_IN,
+  store: STORE_ACCESS,
+  platform: PLATFORM_ACCESS,
+} as const;
 
 interface Route {
   method: string;
@@ -130,6 +135,9 @@ describe('locked by default', () => {
         });
         // A store rule needs the store in the URL; the guard reads it from there.
         if (route.rules[0] === 'store') expect(route.path).toMatch(/^\/stores\/:storeId(\/|$)/);
+        // Platform staff routes live under /admin, and only there: easy to spot, easy to rate-limit.
+        if (route.rules[0] === 'platform') expect(route.path).toMatch(/^\/admin(\/|$)/);
+        else expect(route.path).not.toMatch(/^\/admin(\/|$)/);
       }
     });
 

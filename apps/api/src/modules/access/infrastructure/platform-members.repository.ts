@@ -2,6 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import type { PrismaClient } from '../../../generated/prisma/client.js';
 import { PRISMA } from '../../../platform/database/prisma.js';
 import type { TenantTx } from '../../../platform/database/tenant-db.js';
+import type { PlatformPermission } from '../domain/permissions.js';
 
 /**
  * Queries `platform_members` and `platform_roles` (module rule 2). Platform tables: no store, no
@@ -13,6 +14,15 @@ export class PlatformMembersRepository {
 
   async exists(userId: string): Promise<boolean> {
     return (await this.prisma.platformMember.count({ where: { userId } })) > 0;
+  }
+
+  /** Is the user platform staff whose platform role has `permission`? One indexed lookup each. */
+  async hasPermission(userId: string, permission: PlatformPermission): Promise<boolean> {
+    const found = await this.prisma.platformMember.findFirst({
+      where: { userId, role: { permissions: { some: { permissionKey: permission } } } },
+      select: { userId: true },
+    });
+    return found !== null;
   }
 
   /** Is anyone a Super Admin (the one system role, `is_system`)? Pass `tx` inside a transaction. */

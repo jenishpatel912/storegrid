@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { StoreContext } from '../../../platform/database/store-context.js';
-import { TenantDb } from '../../../platform/database/tenant-db.js';
+import { TenantDb, type TenantTx } from '../../../platform/database/tenant-db.js';
 import type { StorePermission } from '../domain/permissions.js';
 import {
   type MembershipOfUser,
@@ -25,6 +25,11 @@ export class StoreAccessService {
     if (!userId) return false;
     this.context.setStore(storeId);
     return this.tenantDb.run((tx) => this.memberships.hasAccess(tx, storeId, userId, permission));
+  }
+
+  /** Members of the store `tx` is in. For a transaction another module already runs in a store. */
+  memberCount(tx: TenantTx): Promise<number> {
+    return this.memberships.countInStore(tx);
   }
 
   /** The current user's stores and their role in each, oldest membership first (R4). */

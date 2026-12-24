@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { TenantTx } from '../../../platform/database/tenant-db.js';
+import type { PlatformPermission } from '../domain/permissions.js';
 import { PlatformMembersRepository } from '../infrastructure/platform-members.repository.js';
 
 /** Platform staff (Super Admin and the roles they create, R15/R16) as other modules see them. */
@@ -10,6 +11,10 @@ export class PlatformAccessService {
   /** Whether the person works for StoreGrid. What they may do there is checked per route (Step 8). */
   isPlatformStaff(userId: string): Promise<boolean> {
     return this.members.exists(userId);
+  }
+
+  hasPermission(userId: string, permission: PlatformPermission): Promise<boolean> {
+    return this.members.hasPermission(userId, permission);
   }
 
   /** For a friendly early answer only; `makeFirstSuperAdmin` checks again, safely. */

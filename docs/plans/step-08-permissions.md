@@ -1,6 +1,6 @@
 # Step 8: Permissions
 
-**Status:** approved (2026-12-23). The seed command refuses when a Super Admin exists (user's choice). Technical choices made by Claude at the user's request
+**Status:** approved (2026-12-23). **Built** (2026-12-24) in pieces 8.1 to 8.4; changes are noted under each decision ("Added / Changed while building"). The seed command refuses when a Super Admin exists (user's choice). Technical choices made by Claude at the user's request
 (scalable, robust, production grade).
 
 **What this builds:** the "may this person do this?" check on every store and admin route, the
@@ -113,6 +113,16 @@ moves to 8.4, where the first route uses it.
 | `GET /admin/stores`: id, slug, name, currency, created date, member count; **50 per page, cursor-based** (`?after=<lastId>`) | Page 1000 costs the same as page 1, unlike `OFFSET`. UUIDv7 ids are already in time order |
 | `GET /admin/stores/{storeId}`: sets the store in the context (like a merchant request), reads through RLS, and writes `audit_logs` **in the same transaction** | No look without a log line, and no bypass of RLS exists (Step 4, section 6) |
 | A new `audit` module owns `audit_logs` and exports `AuditLog.record(tx, …)` | Module rule 2; Step 9 and later steps log other actions through it |
+
+**Changed while building:**
+
+| Plan said | Built | Why |
+|---|---|---|
+| The list shows a member count per store | The list has no member count; `GET /admin/stores/{storeId}` has it | Counting members of every store at once needs `memberships` across stores, which Row-Level Security hides on purpose (no bypass, Step 4 section 6). The detail route counts them inside the one store, through RLS |
+| Only the one-store read is logged | Each list page is logged too (`admin.stores.list`) | Step 4: every admin access is logged |
+| | List answer: `{ stores, nextCursor }`; a cursor that is not a UUID → 400 | Room to grow (8.2) |
+| | Audit entries carry the request id in `metadata` | Links an entry to the API's log lines for that request |
+| | Platform routes must be under `/admin`, and only they may be (route scan) | Easy to find, and later to rate-limit or restrict by network |
 
 ---
 

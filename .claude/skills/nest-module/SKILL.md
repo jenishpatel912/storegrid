@@ -69,3 +69,6 @@ Create a sub-folder only when the first file for it exists. `modules/health` has
   (`modules/access/api/store-access.decorators.ts`; import `AccessModule`), or `@SignedIn()` for
   routes about the caller (`/me`). In a store route read the store with
   `StoreContext.requireStoreId()`, never from the URL: it is the store the guard checked.
+- StoreGrid staff routes: `@RequirePlatformPermission('stores:read')` (`modules/access/api/platform-access.decorators.ts`),
+  under `/admin/...` only. Record every admin access with `AuditLog.record(tx, action, { storeId })`
+  (import `AuditModule`) inside the same transaction as the read or change.

@@ -40,6 +40,11 @@ export class MembershipsRepository {
     return found !== null;
   }
 
+  /** How many people are members of the store `tx` is in (Row-Level Security picks the store). */
+  async countInStore(tx: TenantTx): Promise<number> {
+    return tx.membership.count();
+  }
+
   /**
    * Every store the user belongs to, with the role they hold there and its permissions.
    * `tx` must have no store set (TenantDb.runForCurrentUser): then Row-Level Security shows only
