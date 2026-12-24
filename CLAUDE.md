@@ -75,6 +75,7 @@ Run from the repository root. First time: `cp .env.example .env`, then `pnpm ins
 | `pnpm db:check` | Fails if `schema.prisma` changed without a migration (also runs in CI) |
 | `pnpm dev` | Run the API with reload (`http://localhost:3000/health/ready`) |
 | `pnpm auth:keys` | New key pair for signing access tokens, as `.env` lines (`.env.example` has a dev-only key) |
+| `pnpm seed:super-admin` | Make the first Super Admin: asks for email and password, or reads `SUPER_ADMIN_EMAIL` / `SUPER_ADMIN_PASSWORD`. Refuses (exit code 2) once one exists |
 | `pnpm build`, `pnpm typecheck` | Compile; type-check only |
 | `pnpm lint`, `pnpm format` | ESLint; Prettier |
 | `pnpm test` | Unit tests |

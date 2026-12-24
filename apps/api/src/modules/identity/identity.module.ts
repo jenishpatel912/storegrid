@@ -7,6 +7,7 @@ import { AuthController } from './api/auth.controller.js';
 import { AuthGuard } from './api/auth.guard.js';
 import { MeController } from './api/me.controller.js';
 import { LoginService } from './application/login.service.js';
+import { SuperAdminSeedService } from './application/super-admin-seed.service.js';
 import { MyStoresService } from './application/my-stores.service.js';
 import { ProfileService } from './application/profile.service.js';
 import { SessionsService } from './application/sessions.service.js';
@@ -26,6 +27,8 @@ import { UsersRepository } from './infrastructure/users.repository.js';
     SignUpService,
     ProfileService,
     MyStoresService,
+    // Used by the seed-super-admin command (src/seed-super-admin.ts), not by a route.
+    SuperAdminSeedService,
     LoginService,
     SessionsService,
     PasswordHasher,

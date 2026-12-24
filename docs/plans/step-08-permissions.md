@@ -98,6 +98,13 @@ servers without a keyboard it reads `SUPER_ADMIN_EMAIL` and `SUPER_ADMIN_PASSWOR
 It runs the same code as the API (a Nest application without HTTP), as `app_user`, so every database
 rule applies to it too.
 
+**Added while building:** one password for both cases (a new account gets it; an existing account
+must match it), so there is no second question. Two commands at the same moment are made to take
+turns (a Postgres advisory lock), then check again, so there is never a second Super Admin. Exit
+codes: 0 done, 1 failed, 2 a Super Admin already exists (a deploy script can tell "already done"
+from "broken"). In production: `node dist/seed-super-admin.js`. The platform permission guard
+moves to 8.4, where the first route uses it.
+
 ### Admin routes (8.4)
 
 | Decision | Why |

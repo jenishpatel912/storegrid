@@ -60,6 +60,14 @@ export class TenantDb {
   }
 
   /**
+   * For work on platform tables only (users, platform_members), such as making the first Super
+   * Admin. No store and no user are set, so every store table shows nothing: it fails closed.
+   */
+  runOnPlatform<T>(fn: (tx: TenantTx) => Promise<T>, options?: TenantTxOptions): Promise<T> {
+    return this.transaction(undefined, undefined, fn, options);
+  }
+
+  /**
    * Creating a store (Step 4 plan, section 5): the store does not exist yet, so no store can be set.
    * `fn` starts with no store (only platform tables such as users and stores are usable), creates
    * the store, then calls `enterStore(newId)` once; from then on the same transaction works in the
