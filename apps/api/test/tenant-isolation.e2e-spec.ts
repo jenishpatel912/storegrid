@@ -182,6 +182,17 @@ describe('Store isolation (Row-Level Security, as app_user)', () => {
       expect(new Set(rows.map((r) => r.store_id))).toEqual(new Set([A]));
     });
 
+    it('in store A, a signed-in user who is also a member of B still sees only rows of A', async () => {
+      // The "your own rows" policies (own_memberships, own_roles, ...) are for requests with no
+      // store; inside a store they must not add the user's rows from other stores.
+      const rows = await context.run({ storeId: A, userId: ANA }, () =>
+        tenantDb.run((tx) =>
+          tx.$queryRawUnsafe<{ store_id: string }[]>(`SELECT store_id::text FROM "${table}"`),
+        ),
+      );
+      expect(new Set(rows.map((r) => r.store_id))).toEqual(new Set([A]));
+    });
+
     it("in store A, updating B's rows changes nothing", async () => {
       const changed = await inStore(A, (tx) =>
         tx.$executeRawUnsafe(`UPDATE "${table}" SET store_id = store_id WHERE store_id = '${B}'`),

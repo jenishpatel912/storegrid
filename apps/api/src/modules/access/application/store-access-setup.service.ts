@@ -23,6 +23,8 @@ export class StoreAccessSetupService {
       isSystem: true,
       permissionKeys: allStorePermissions,
     });
+    // A new store has no roles yet, so its names cannot be taken.
+    if (!owner) throw new Error('A new store already has an Owner role.');
     await this.roles.createRole(tx, {
       storeId,
       name: STAFF_ROLE_NAME,

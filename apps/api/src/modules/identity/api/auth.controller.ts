@@ -11,16 +11,11 @@ import {
 } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { Public } from '../../../common/public.decorator.js';
-import { type IssuedTokens, SessionsService } from '../application/sessions.service.js';
+import { SessionsService } from '../application/sessions.service.js';
 import { LoginService } from '../application/login.service.js';
 import { type SignUpResult, SignUpService } from '../application/sign-up.service.js';
 import { type LoginInput, loginSchema } from './login.schema.js';
-import {
-  clearRefreshCookie,
-  clientInfo,
-  refreshTokenOf,
-  setRefreshCookie,
-} from './refresh-cookie.js';
+import { clearRefreshCookie, clientInfo, issueTokens, refreshTokenOf } from './refresh-cookie.js';
 import { type SignUpInput, signUpSchema } from './sign-up.schema.js';
 import { TrustedOriginGuard } from './trusted-origin.guard.js';
 
@@ -43,7 +38,7 @@ export class AuthController {
     @Res({ passthrough: true }) res: Response,
   ) {
     const result = await this.signUpService.signUp(body, clientInfo(req));
-    return { ...issue(res, result.tokens), ...toSignUpResponse(result) };
+    return { ...issueTokens(res, result.tokens), ...toSignUpResponse(result) };
   }
 
   /** 200, not 201: signing in creates no resource the caller can fetch. */
@@ -56,7 +51,7 @@ export class AuthController {
     @Res({ passthrough: true }) res: Response,
   ) {
     const { user, tokens } = await this.loginService.login(body, clientInfo(req));
-    return { ...issue(res, tokens), user: { id: user.id, email: user.email } };
+    return { ...issueTokens(res, tokens), user: { id: user.id, email: user.email } };
   }
 
   /** A new access token for the refresh cookie. The web app calls this when its token expires. */
@@ -67,7 +62,7 @@ export class AuthController {
   async refresh(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
     try {
       const tokens = await this.sessions.refresh(refreshTokenOf(req));
-      if ('refreshToken' in tokens) return issue(res, tokens);
+      if ('refreshToken' in tokens) return issueTokens(res, tokens);
       return { accessToken: tokens.accessToken, tokenType: 'Bearer', expiresIn: tokens.expiresIn };
     } catch (error) {
       // A dead refresh cookie is useless: tell the browser to drop it.
@@ -95,15 +90,6 @@ export class AuthController {
     await this.sessions.logoutEverywhere(refreshTokenOf(req));
     clearRefreshCookie(res);
   }
-}
-
-/**
- * The access token goes in the body (the web app keeps it in memory); the refresh token only in
- * the httpOnly cookie, never in the body, so page scripts never see it.
- */
-function issue(res: Response, tokens: IssuedTokens) {
-  setRefreshCookie(res, tokens.refreshToken, tokens.refreshExpiresAt);
-  return { accessToken: tokens.accessToken, tokenType: 'Bearer', expiresIn: tokens.expiresIn };
 }
 
 /** Picks the fields to send explicitly, so a field added to the result is never sent by accident. */

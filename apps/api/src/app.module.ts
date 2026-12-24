@@ -6,6 +6,7 @@ import { ValidationPipe } from './common/validation.pipe.js';
 import { AppConfigModule } from './config/config.module.js';
 import { HealthModule } from './modules/health/health.module.js';
 import { IdentityModule } from './modules/identity/identity.module.js';
+import { TeamModule } from './modules/team/team.module.js';
 
 @Module({
   imports: [
@@ -14,6 +15,7 @@ import { IdentityModule } from './modules/identity/identity.module.js';
     ClsModule.forRoot({ global: true }),
     HealthModule,
     IdentityModule,
+    TeamModule,
   ],
   providers: [
     // Registered as providers (not in main.ts) so tests that build AppModule get them too.

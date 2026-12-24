@@ -25,11 +25,14 @@ import { resetTestDatabase } from './helpers/database.js';
 const PUBLIC_ROUTES = [
   'GET /health/live',
   'GET /health/ready',
+  // The invite link's secret is the proof (Step 9, piece 9.4), here and in its sign-up below.
+  'GET /invites/:storeId/:token',
   'POST /auth/login',
   'POST /auth/logout',
   'POST /auth/logout-all',
   'POST /auth/refresh',
   'POST /auth/signup',
+  'POST /invites/:storeId/:token/signup',
 ];
 
 /** The labels that say who may call a locked route. Each locked route needs exactly one. */

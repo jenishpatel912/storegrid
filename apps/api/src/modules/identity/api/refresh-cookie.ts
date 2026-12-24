@@ -1,5 +1,5 @@
 import type { Request, Response } from 'express';
-import type { ClientInfo } from '../application/sessions.service.js';
+import type { ClientInfo, IssuedTokens } from '../application/sessions.service.js';
 
 /**
  * `__Secure-` prefix: browsers accept this cookie only with `Secure` and from an HTTPS (or
@@ -33,6 +33,16 @@ export function clearRefreshCookie(res: Response): void {
 /** The refresh token the browser sent, if any. */
 export function refreshTokenOf(req: Request): unknown {
   return (req.cookies as Record<string, unknown> | undefined)?.[REFRESH_COOKIE];
+}
+
+/**
+ * Signs the caller in: the refresh token only in the httpOnly cookie, never in the body, so page
+ * scripts never see it; the access token in the body (the web app keeps it in memory).
+ * Used by every route that signs someone in (sign-up, login, sign-up from an invite).
+ */
+export function issueTokens(res: Response, tokens: IssuedTokens) {
+  setRefreshCookie(res, tokens.refreshToken, tokens.refreshExpiresAt);
+  return { accessToken: tokens.accessToken, tokenType: 'Bearer', expiresIn: tokens.expiresIn };
 }
 
 export function clientInfo(req: Request): ClientInfo {

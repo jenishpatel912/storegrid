@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>StoreGrid schema diagram</title>
-<meta name="claude:search" content="Entity-relationship diagrams of the StoreGrid Phase 1 database, 17 tables: users and stores, role-based access control with custom store roles, permissions, invitations and platform staff roles, plus products, variants, carts and orders. Click a table to read what each column is for and which requirement needs it. Lists the rules the database enforces (no overselling, no duplicate orders, no cross-store references) and the rules the code enforces. Also called an ER diagram, RBAC schema or database map.">
+<meta name="claude:search" content="Entity-relationship diagrams of the StoreGrid Phase 1 database as it stands after Step 8, 19 tables: users and stores, role-based access control with custom store roles, invitations and platform staff roles, sign-in sessions and an append-only audit log, plus products, variants, carts and orders. Click a table to read what each column is for. Lists the Row-Level Security policies, what the app's database login may do, the rules the database enforces and the rules the code enforces. Also called an ER diagram, RBAC schema or database map.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&display=swap" rel="stylesheet">
 <style>
@@ -27,6 +27,7 @@ figcaption{color:var(--slate);font-size:14px;margin-top:8px;max-width:80ch}
 .tbl:focus-visible .frame{stroke:var(--yel);stroke-width:3}
 .legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;color:var(--slate);margin-top:10px}
 .legend b{color:var(--ink);font-size:12px;border:1px solid var(--line);border-radius:4px;padding:0 5px;margin-right:6px}
+.legend .dash{display:inline-block;width:26px;height:14px;border:1.5px dashed var(--slate);border-radius:3px;vertical-align:-2px;margin-right:6px}
 .detail{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:28px;align-items:start}
 @media(max-width:820px){.detail{grid-template-columns:minmax(0,1fr)}}
 .tag{display:inline-block;background:var(--yel);color:#101418;font-weight:700;font-size:14px;border-radius:4px;padding:1px 8px;margin:0 6px 8px 0}
@@ -40,13 +41,15 @@ figcaption{color:var(--slate);font-size:14px;margin-top:8px;max-width:80ch}
 table{border-collapse:collapse;width:100%;font-size:15px}
 th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
 th{font-size:13px;color:var(--slate);font-weight:700}
-code{font-family:ui-monospace,Consolas,monospace;font-size:14px}
+code{font-family:ui-monospace,Consolas,monospace;font-size:14px;overflow-wrap:anywhere}
 pre{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:14px 16px;overflow-x:auto;font:14px/1.6 ui-monospace,Consolas,monospace;margin:12px 0 0}
 .zone{background:var(--zone)}
 .rules{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:20px;margin-top:16px}
 .rule{border-top:3px solid var(--ink);padding-top:12px}
 .rule p{color:var(--slate);font-size:15px;margin:6px 0 0}
 .rule .r{font-size:13px;font-weight:700;color:var(--ink)}
+.pending{border:2px dashed var(--ink);border-radius:10px;padding:18px 20px;margin-top:16px}
+.pending .tag{margin-bottom:10px}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--slate)}.stack td:empty{display:none}.pgroup span{width:100%}}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
@@ -55,8 +58,8 @@ pre{background:var(--card);border:1px solid var(--line);border-radius:8px;paddin
 
 <section class="band">
   <div class="wrap">
-    <h1>17 tables: 11 decide who may do what, 6 run the shop</h1>
-    <p class="lead">StoreGrid's Phase 1 database, drawn from <code>docs/plans/step-03-schema.md</code> (approved 2026-12-22). Click any table to see what each column is for and which requirement needs it.</p>
+    <h1>19 tables: 11 decide who may do what, 6 run the shop, 2 keep records</h1>
+    <p class="lead">StoreGrid's database as it stands after Step 8 (2026-12-24), drawn from <code>apps/api/prisma/schema.prisma</code> and its migrations. Click any table to see what each column is for, which requirement needs it, and since when the code uses it.</p>
     <div class="legend">
       <span><b>PK</b>primary key</span>
       <span><b>FK</b>points to another table</span>
@@ -64,6 +67,8 @@ pre{background:var(--card);border:1px solid var(--line);border-radius:8px;paddin
       <span><b>CHK</b>database refuses bad values</span>
       <span><b>LOCK</b>optimistic locking</span>
       <span><b>COPY</b>snapshot taken at purchase</span>
+      <span><b>RLS</b>Row-Level Security: a store sees only its own rows</span>
+      <span><i class="dash"></i>exists, not used by the code yet</span>
       <span>Highlighted row: a key idea</span>
     </div>
 
@@ -76,8 +81,17 @@ pre{background:var(--card);border:1px solid var(--line);border-radius:8px;paddin
       </figure>
     </div>
 
+    <h2 style="margin-top:32px">Sign-in and records</h2>
+    <p class="lead">Two platform tables added by Steps 4 and 5: one row per signed-in device, and the log of admin access that nobody can erase.</p>
+    <div class="scroll">
+      <figure>
+        <svg class="er" id="er-records" role="img" aria-label="Records diagram: sessions point to users; audit_logs point to users (the actor) and, optionally, to stores."></svg>
+        <figcaption>The dashed boxes are <code>users</code> and <code>stores</code>, drawn in full above; click one to see it.</figcaption>
+      </figure>
+    </div>
+
     <h2 style="margin-top:32px">The shop: catalog, carts, orders</h2>
-    <p class="lead">Every table here has <code>store_id</code> → <code>stores.id</code>, and every link inside a store includes it too.</p>
+    <p class="lead">Every table here has <code>store_id</code> → <code>stores.id</code>, and every link inside a store includes it too. The code starts using them in Step 10.</p>
     <div class="scroll">
       <figure>
         <svg class="er" id="er-shop" role="img" aria-label="Commerce diagram: product_variants belong to products; cart_items link carts to product_variants; order_items link orders to product_variants."></svg>
@@ -107,29 +121,67 @@ pre{background:var(--card);border:1px solid var(--line);border-radius:8px;paddin
 <section class="band">
   <div class="wrap">
     <h2>How one request is checked</h2>
-    <p class="lead">The login token holds only <code>user_id</code>. Permissions are looked up for each request, so a role change takes effect at once. Each check is a primary-key lookup.</p>
-    <pre>PATCH /products/123   on acme, by ana
-  StoreGuard     memberships (acme, ana) → role_id → role_permissions has 'products:write'?
-                 yes → continue      no row → 403
+    <p class="lead">The access token holds only the user's id. Permissions are looked up on every request, so a change takes effect at once. Then Row-Level Security limits every query to the store that was checked.</p>
+    <pre>PATCH /stores/{acme}          by Sam
+  AuthGuard               valid access token?                                  no → 401
+  StorePermissionGuard    memberships (acme, sam) → role_id → role_permissions has 'store:settings'?
+                          no row → 403      yes → the request's store = acme
+  TenantDb                SET app.store_id = acme  →  every query sees acme's rows only (RLS)
 
-GET /admin/stores     by ana
-  PlatformGuard  platform_members (ana) → role_id → platform_role_permissions has 'stores:read'?</pre>
-    <p class="lead" style="margin-top:12px">Each guard reads only its own table. A person who is both platform staff and a store member needs nothing special, and admin power never turns into store power by itself.</p>
+GET /admin/stores/{acme}      by the Super Admin
+  PlatformPermissionGuard platform_members (admin) → role_id → platform_role_permissions has 'stores:read'?
+  TenantDb                the store is set to acme, read through RLS, and one audit_logs row is written
+                          in the same transaction</pre>
+    <p class="lead" style="margin-top:12px">Each guard reads only its own tables. Admin power never turns into store power: a Super Admin gets 403 on <code>/stores/...</code> and looks into a store only through <code>/admin/...</code>.</p>
   </div>
 </section>
 
 <section class="band zone">
   <div class="wrap">
-    <h2>Ten bugs the database itself prevents</h2>
-    <p class="lead">App code has bugs. These rules hold even when it does.</p>
-    <div class="rules" id="rules"></div>
+    <h2>Row-Level Security: what each transaction can see</h2>
+    <p class="lead">Every request sets <code>app.store_id</code> and <code>app.user_id</code> for its own transaction. Postgres then applies these policies to the API's login (<code>app_user</code>), which cannot switch them off. Policies on one table combine with OR.</p>
+    <table class="stack">
+      <thead><tr><th>Policy</th><th>On</th><th>Shows</th><th>Can</th><th>Since</th></tr></thead>
+      <tbody id="policies"></tbody>
+    </table>
+    <p class="lead" style="margin-top:16px">No store set means no store rows at all: a forgotten step shows nothing, never everything (fail closed). There is no login that skips these rules, not even for admins.</p>
+
+    <h2 style="margin-top:32px">What the API's database login may do</h2>
+    <table class="stack">
+      <thead><tr><th>Tables</th><th>May</th><th>Why</th></tr></thead>
+      <tbody id="grants"></tbody>
+    </table>
   </div>
 </section>
 
 <section class="band">
   <div class="wrap">
-    <h2>Four rules only the code can enforce</h2>
+    <h2 id="rules-title"></h2>
+    <p class="lead">App code has bugs. These rules hold even when it does.</p>
+    <div class="rules" id="rules"></div>
+  </div>
+</section>
+
+<section class="band zone">
+  <div class="wrap">
+    <h2 id="code-rules-title"></h2>
     <div class="rules" id="code-rules"></div>
+  </div>
+</section>
+
+<section class="band">
+  <div class="wrap">
+    <h2>Changed in Step 9: waiting invites only, and “your own rows” only outside a store</h2>
+    <div class="pending">
+      <span class="tag">Applied: migrations 20261224090000_own_rows_only_outside_store and 20261224120000_waiting_invitations_only</span>
+      <p><b>Invitations.</b> Kept after use, each accepted invitation would have pointed to its role with RESTRICT forever, so a role ever used in an invite could never be deleted.</p>
+      <p>Now accepting an invite deletes its row, in the same transaction that adds the membership; the history goes to <code>audit_logs</code>, which nobody can change or erase.</p>
+      <p><b>Policies (bug fix, 9.1).</b> Policies are combined with OR, so inside a store the “your own rows” policies also showed your rows from your <i>other</i> stores. They now apply only when no store is set.</p>
+      <table class="stack">
+        <thead><tr><th>What</th><th>Before Step 9</th><th>Since Step 9</th></tr></thead>
+        <tbody id="pending"></tbody>
+      </table>
+    </div>
   </div>
 </section>
 
@@ -149,73 +201,91 @@ const TS = 'timestamps';
 const TSD = 'created_at and updated_at, in UTC';
 const T = [
   // ---- access diagram ----
-  {id:'stores', g:'Store side', d:'access', x:30, y:60, stories:['R1'], what:'The tenant. Every store table points here through store_id. The slug is the store address: acme becomes acme.storegrid.local.', cols:[
+  {id:'stores', g:'Store side', d:'access', x:30, y:60, since:'Step 7', stories:['R1'], what:'The tenant. Every store table points here through store_id. The slug is the store address: acme becomes acme.storegrid.local. No RLS: a store\u2019s name and address are public. Never deleted in Phase 1 (the API\u2019s login may not DELETE).', cols:[
     ['id','uuid','PK','What every store_id points to'],
-    ['slug','text','UQ','Store address, unique on the whole platform'],
-    ['name','text','','Display name'],
-    ['currency','char(3)','','One currency per store, e.g. USD, EUR, INR'],
+    ['slug','text','UQ','Store address, unique on the whole platform; CHECK: letters, digits, hyphens, 3 to 63'],
+    ['name','text','','Display name; renamed with PATCH /stores/{id} (needs store:settings)'],
+    ['currency','char(3)','CHK','One currency per store, e.g. USD, EUR, INR'],
     ['next_order_number','int','','Counter: each store\u2019s orders start at #1001'],
     [TS,'timestamptz','',TSD]]},
-  {id:'store_invitations', g:'Store side', d:'access', x:30, y:290, stories:['R3'], what:'An invite waiting to be accepted. The person may have no account yet. The link carries a random token, but only its hash is stored, so a database leak gives nobody a working link. A partial unique index allows one open invite per email per store.', cols:[
+  {id:'store_invitations', g:'Store side', d:'access', x:30, y:290, rls:1, since:'Step 9', stories:['R3'], what:'An invite waiting to be accepted. The person may have no account yet. The link carries a random token, but only its hash is stored, so a database leak gives nobody a working link. Only waiting invites are kept: accepting or revoking deletes the row (the history is in audit_logs), so a plain unique index allows one invite per email per store. See \u201cChanged in Step 9\u201d below.', cols:[
     ['id','uuid','PK',''],
     ['store_id','uuid','FK',''],
-    ['email','text','','Lowercase; UNIQUE (store_id, email) WHERE accepted_at IS NULL'],
-    ['role_id','uuid','FK','The role they get; must be a role of this store'],
+    ['email','text','CHK','Lowercase; UNIQUE (store_id, email): one waiting invite per person'],
+    ['role_id','uuid','FK','The role they get; must be a role of this store; RESTRICT'],
     ['invited_by','uuid','FK','Who sent it; points to users'],
     ['token_hash','text','UQ','Hash of the token in the link, like a password hash', 1],
     ['expires_at','timestamptz','','7 days after sending'],
-    ['accepted_at','timestamptz','','NULL until used; then the link stops working'],
     ['created_at','timestamptz','','']]},
-  {id:'memberships', g:'Store side', d:'access', x:330, y:60, stories:['R1','R3','R4'], what:'Who works in which store, with which role. A many-to-many table: one user in many stores, one store with many users. The primary key (store_id, user_id) means a person is in a store at most once, with one role.', cols:[
+  {id:'memberships', g:'Store side', d:'access', x:330, y:60, rls:1, since:'Step 7', stories:['R1','R3','R4'], what:'Who works in which store, with which role. A many-to-many table: one user in many stores, one store with many users. The primary key (store_id, user_id) means a person is in a store at most once. Policies: store_isolation (this store\u2019s rows), and own_memberships (your own rows in every store, read only, and only when no store is set) for GET /me/stores.', cols:[
     ['store_id','uuid','PK','Part of the key; points to stores'],
-    ['user_id','uuid','PK','Part of the key; points to users'],
+    ['user_id','uuid','PK','Part of the key; points to users; also indexed for \u201cmy stores\u201d'],
     ['role_id','uuid','FK','FK (store_id, role_id) \u2192 roles: can only be a role of this same store; RESTRICT, so a role in use cannot be deleted', 1],
-    ['created_at','timestamptz','','When the person joined the store']]},
-  {id:'roles', g:'Store side', d:'access', x:330, y:260, stories:['R3','R14'], what:'A store\u2019s own roles, such as Owner, Staff or a custom \u201cPacker\u201d. Every new store gets Owner (all store permissions, locked) and Staff. Roles are data, so a store can have as many as it likes without a code change.', cols:[
+    ['created_at','timestamptz','','When the person joined; GET /me/stores lists oldest first']]},
+  {id:'roles', g:'Store side', d:'access', x:330, y:260, rls:1, since:'Step 7', stories:['R3','R14'], what:'A store\u2019s own roles, such as Owner, Staff or a custom \u201cPacker\u201d. Every new store gets Owner (all store permissions, locked) and Staff. Policies: store_isolation, and own_roles (Step 8.2): with no store set you may read the role you hold in each of your stores, and nothing else.', cols:[
     ['id','uuid','PK','Also UNIQUE (store_id, id), so other tables can reference both'],
     ['store_id','uuid','FK','The store that owns this role'],
     ['name','text','UQ','Unique per store: one \u201cManager\u201d in acme, another in bolt'],
-    ['is_system','boolean','','true for Owner: cannot be edited or deleted', 1],
+    ['is_system','boolean','UQ','true for Owner: cannot be edited or deleted; at most one per store', 1],
     [TS,'timestamptz','',TSD]]},
-  {id:'role_permissions', g:'Store side', d:'access', x:330, y:480, stories:['R14'], what:'Which permissions a store role holds. One row per role and permission. Deleting a role deletes its rows here (CASCADE).', cols:[
+  {id:'role_permissions', g:'Store side', d:'access', x:330, y:480, rls:1, since:'Step 7', stories:['R14'], what:'Which permissions a store role holds. One row per role and permission. Deleting a role deletes its rows here (CASCADE). Policies: store_isolation, and own_role_permissions (Step 8.2): with no store set, the permissions of the role you hold.', cols:[
     ['store_id','uuid','FK',''],
     ['role_id','uuid','PK','Part of the key; FK (store_id, role_id) \u2192 roles'],
     ['permission_key','text','PK','Part of the key; e.g. orders:write'],
     ['scope','text','CHK','Always \u2018store\u2019; with FK (permission_key, scope) \u2192 permissions, a store role can never hold a platform permission', 1]]},
-  {id:'users', g:'Shared', d:'access', x:630, y:60, stories:['R1','R2'], what:'A person who can sign in: a merchant, platform staff, or both. There is no user_type column: what someone may do comes from memberships (per store) and platform_members. Shoppers are guests in Phase 1, so they are not here.', cols:[
+  {id:'users', g:'Shared', d:'access', x:630, y:60, since:'Step 7', stories:['R1','R2'], what:'A person who can sign in: a merchant, platform staff, or both. There is no user_type column: what someone may do comes from memberships (per store) and platform_members. Shoppers are guests in Phase 1, so they are not here. Never deleted in Phase 1.', cols:[
     ['id','uuid','PK','UUIDv7: unique, not guessable, time-ordered'],
-    ['email','text','UQ','Unique, stored lowercase'],
-    ['password_hash','text','','A hash, never the password itself'],
+    ['email','text','UQ','Unique; CHECK: stored lowercase and trimmed'],
+    ['password_hash','text','','Argon2id hash, never the password itself', 1],
     [TS,'timestamptz','',TSD]]},
-  {id:'permissions', g:'Shared', d:'access', x:630, y:480, stories:['R14','R16'], what:'The fixed list of things the code checks. Only developers add rows (by migration), because code must check them. Merchants and admins only combine them into roles. Foreign keys to this table reject typos.', cols:[
+  {id:'permissions', g:'Shared', d:'access', x:630, y:480, since:'Step 7', stories:['R14','R16'], what:'The fixed list of things the code checks: 7 store and 3 platform permissions. Only developers add rows (by migration); the API\u2019s login may only read it. A test checks that the list in code equals this table. Foreign keys to this table reject typos.', cols:[
     ['key','text','PK','products:write, stores:read \u2026 never renamed'],
-    ['scope','text','CHK','\u2018store\u2019 or \u2018platform\u2019: which side may use it', 1],
+    ['scope','enum','CHK','\u2018store\u2019 or \u2018platform\u2019: which side may use it', 1],
     ['description','text','','Shown in the role editor']]},
-  {id:'platform_members', g:'Platform', d:'access', x:930, y:60, stories:['R15','R16'], what:'Who works for StoreGrid itself, with which platform role. The primary key is user_id, so a person has at most one platform role. The first Super Admin is inserted by a seed command, never by the API.', cols:[
+  {id:'platform_members', g:'Platform', d:'access', x:930, y:60, since:'Step 8', stories:['R15','R16'], what:'Who works for StoreGrid itself, with which platform role. The primary key is user_id, so a person has at most one platform role. The first Super Admin is made by pnpm seed:super-admin, never by the API.', cols:[
     ['user_id','uuid','PK','Points to users'],
     ['role_id','uuid','FK','Points to platform_roles; RESTRICT', 1],
     ['invited_by','uuid','FK','NULL for the seeded Super Admin'],
     ['created_at','timestamptz','','']]},
-  {id:'platform_roles', g:'Platform', d:'access', x:930, y:250, stories:['R15','R16'], what:'Roles for platform staff. Super Admin is the system role: every platform permission, locked. Super Admins create others like Support or Finance (Phase 1b).', cols:[
+  {id:'platform_roles', g:'Platform', d:'access', x:930, y:250, since:'Step 8', stories:['R15','R16'], what:'Roles for platform staff. Super Admin is the system role, created by the migration: every platform permission, locked. Super Admins create others like Support or Finance (Phase 1b).', cols:[
     ['id','uuid','PK',''],
     ['name','text','UQ','Unique on the platform'],
-    ['is_system','boolean','','true for Super Admin', 1],
+    ['is_system','boolean','UQ','true for Super Admin; at most one such role', 1],
     [TS,'timestamptz','',TSD]]},
-  {id:'platform_role_permissions', g:'Platform', d:'access', x:930, y:460, stories:['R16'], what:'Which permissions a platform role holds. The same shape as role_permissions, without store_id.', cols:[
+  {id:'platform_role_permissions', g:'Platform', d:'access', x:930, y:460, since:'Step 8', stories:['R16'], what:'Which permissions a platform role holds. The same shape as role_permissions, without store_id. Read by the platform guard on every /admin request.', cols:[
     ['role_id','uuid','PK','Part of the key; points to platform_roles'],
     ['permission_key','text','PK','Part of the key'],
-    ['scope','text','CHK','Always \u2018platform\u2019: a platform role can never hold a store permission', 1]]},
-  {id:'platform_invitations', g:'Platform', d:'access', x:930, y:620, phase:'Phase 1b', stories:['R16'], what:'An invite to join the platform staff. The same rules as store_invitations: hashed token, expires, works once. Built in Phase 1b.', cols:[
+    ['scope','enum','CHK','Always \u2018platform\u2019: a platform role can never hold a store permission', 1]]},
+  {id:'platform_invitations', g:'Platform', d:'access', x:930, y:620, todo:1, phase:'Phase 1b', since:'Phase 1b', stories:['R16'], what:'An invite to join the platform staff. The same rules as store_invitations: hashed token, expires, works once. Built in Phase 1b.', cols:[
     ['id','uuid','PK',''],
-    ['email','text','','Lowercase'],
+    ['email','text','CHK','Lowercase; UNIQUE (email): one waiting invite per person'],
     ['role_id','uuid','FK','Points to platform_roles'],
     ['invited_by','uuid','FK','Points to users'],
     ['token_hash','text','UQ','Only the hash is stored', 1],
     ['expires_at','timestamptz','',''],
-    ['accepted_at','timestamptz','','NULL until used'],
+    ['created_at','timestamptz','','']]},
+  // ---- records diagram ----
+  {id:'sessions', g:'Records', d:'records', x:30, y:60, since:'Step 7', stories:['R2'], what:'One row per signed-in device. The refresh token in the cookie is \u201csession id . secret\u201d; only a SHA-256 hash of the secret is stored. Each refresh swaps in a new secret (rotation). The old one still works for 30 seconds (two tabs); used later, it means theft, and the session is revoked.', cols:[
+    ['id','uuid','PK','Also the first half of the refresh token'],
+    ['user_id','uuid','FK','Whose device; CASCADE'],
+    ['token_hash','text','','Hash of the current secret; the secret itself is never stored', 1],
+    ['previous_token_hash','text','','The secret before: within 30 s = grace, later = theft', 1],
+    ['rotated_at','timestamptz','','When the secret last changed'],
+    ['expires_at','timestamptz','','30 days after sign-in, never extended'],
+    ['last_used_at','timestamptz','','7 days unused \u2192 signed out'],
+    ['revoked_at','timestamptz','','Set by sign-out, sign-out everywhere, or theft'],
+    ['user_agent','text','','For a future \u201cyour devices\u201d list'],
+    ['ip','inet','',''],
+    ['created_at','timestamptz','','']]},
+  {id:'audit_logs', g:'Records', d:'records', x:630, y:60, since:'Step 8', stories:['R15'], what:'Who did what, when, in which store. Written in the same transaction as the action, so there is no admin look without a record. Append-only: the API\u2019s login may INSERT and SELECT, never UPDATE or DELETE, so even a bug cannot erase the trail.', cols:[
+    ['id','uuid','PK',''],
+    ['actor_user_id','uuid','FK','Who'],
+    ['action','text','','admin.stores.list, admin.store.read \u2026', 1],
+    ['store_id','uuid','FK','Which store, if any; indexed with created_at for \u201cwho looked at my store?\u201d'],
+    ['metadata','jsonb','','{ requestId }: links the row to the API\u2019s log lines'],
     ['created_at','timestamptz','','']]},
   // ---- shop diagram ----
-  {id:'products', g:'Shop', d:'shop', x:30, y:60, stories:['R5','R8'], what:'What the merchant sells. Shoppers only see products with status active. The version column stops two people overwriting each other: an update only matches if the version is still the one you loaded.', cols:[
+  {id:'products', g:'Shop', d:'shop', x:30, y:60, rls:1, todo:1, since:'Step 10+', stories:['R5','R8'], what:'What the merchant sells. Shoppers only see products with status active. The version column stops two people overwriting each other: an update only matches if the version is still the one you loaded.', cols:[
     ['id','uuid','PK',''],
     ['store_id','uuid','FK','Which store owns it'],
     ['title','text','',''],
@@ -224,7 +294,7 @@ const T = [
     ['status','enum','','draft, active or archived'],
     ['version','int','LOCK','A stale save changes 0 rows and is refused (R8)', 1],
     [TS,'timestamptz','',TSD]]},
-  {id:'product_variants', g:'Shop', d:'shop', x:30, y:340, stories:['R6','R7','R11'], what:'What is actually bought: a size or colour with its own SKU, price and stock. A simple product has one variant, so code never needs two paths. The CHECK on stock makes the database refuse to oversell.', cols:[
+  {id:'product_variants', g:'Shop', d:'shop', x:30, y:340, rls:1, todo:1, since:'Step 10+', stories:['R6','R7','R11'], what:'What is actually bought: a size or colour with its own SKU, price and stock. A simple product has one variant, so code never needs two paths. The CHECK on stock makes the database refuse to oversell.', cols:[
     ['id','uuid','PK',''],
     ['store_id','uuid','FK',''],
     ['product_id','uuid','FK','FK (store_id, product_id) \u2192 products'],
@@ -233,27 +303,27 @@ const T = [
     ['price_cents','int','CHK','Integer cents, never below 0'],
     ['stock_quantity','int','CHK','CHECK (stock_quantity >= 0): no overselling (R11)', 1],
     [TS,'timestamptz','',TSD]]},
-  {id:'carts', g:'Shop', d:'shop', x:330, y:60, stories:['R10'], what:'A shopper\u2019s cart in one shop. store_id is the shop the cart is in, not a store member: an order belongs to one store, so a cart does too. A guest is identified by the cart id in a cookie. When shopper accounts come, a nullable customer_id is added and the guest cart is merged on login.', cols:[
+  {id:'carts', g:'Shop', d:'shop', x:330, y:60, rls:1, todo:1, since:'Step 10+', stories:['R10'], what:'A shopper\u2019s cart in one shop. store_id is the shop the cart is in, not a store member: an order belongs to one store, so a cart does too. A guest is identified by the cart id in a cookie.', cols:[
     ['id','uuid','PK','Kept by the browser in a cookie'],
     ['store_id','uuid','FK','The shop this cart is in', 1],
     [TS,'timestamptz','','Lets old carts be cleaned up later']]},
-  {id:'cart_items', g:'Shop', d:'shop', x:630, y:60, stories:['R10'], what:'One line in a cart. The primary key is (cart_id, variant_id): adding the same item again raises the quantity instead of adding a second row. No price: the cart always shows current prices.', cols:[
+  {id:'cart_items', g:'Shop', d:'shop', x:630, y:60, rls:1, todo:1, since:'Step 10+', stories:['R10'], what:'One line in a cart. The primary key is (cart_id, variant_id): adding the same item again raises the quantity instead of adding a second row. No price: the cart always shows current prices.', cols:[
     ['cart_id','uuid','PK','Part of the key; points to carts'],
     ['variant_id','uuid','PK','FK (store_id, variant_id): acme\u2019s cart cannot hold bolt\u2019s product'],
     ['store_id','uuid','FK',''],
     ['quantity','int','CHK','Must be more than 0']]},
-  {id:'orders', g:'Shop', d:'shop', x:330, y:340, stories:['R11','R12','R13'], what:'A record of a purchase. It starts as paid (fake payment). The idempotency key is unique per store, so a double click on Pay cannot create two orders. The order number comes from the store\u2019s counter.', cols:[
+  {id:'orders', g:'Shop', d:'shop', x:330, y:340, rls:1, todo:1, since:'Step 10+', stories:['R11','R12','R13'], what:'A record of a purchase. It starts as paid (fake payment). The idempotency key is unique per store, so a double click on Pay cannot create two orders. The order number comes from the store\u2019s counter.', cols:[
     ['id','uuid','PK',''],
     ['store_id','uuid','FK',''],
     ['order_number','int','UQ','#1001, #1002 \u2026 unique per store'],
     ['status','enum','','paid, shipped, delivered or cancelled'],
-    ['customer_email','text','','Guest checkout'],
+    ['customer_email','text','CHK','Guest checkout; lowercase'],
     ['shipping_address','jsonb','COPY','Shown as a whole, never searched'],
     ['currency','char(3)','COPY','Copied from the store at checkout'],
     ['total_cents','int','CHK','Never below 0'],
     ['idempotency_key','text','UQ','No duplicate orders on a double click (R11)', 1],
     [TS,'timestamptz','',TSD]]},
-  {id:'order_items', g:'Shop', d:'shop', x:630, y:340, stories:['R11','R12'], what:'One line of an order. Title, SKU and price are copied at purchase, so changing a product later never changes a past order. A variant that has been ordered cannot be deleted: the merchant archives the product instead.', cols:[
+  {id:'order_items', g:'Shop', d:'shop', x:630, y:340, rls:1, todo:1, since:'Step 10+', stories:['R11','R12'], what:'One line of an order. Title, SKU and price are copied at purchase, so changing a product later never changes a past order. A variant that has been ordered cannot be deleted: the merchant archives the product instead.', cols:[
     ['id','uuid','PK',''],
     ['store_id','uuid','FK',''],
     ['order_id','uuid','FK','FK (store_id, order_id) \u2192 orders'],
@@ -263,6 +333,12 @@ const T = [
     ['sku','text','COPY',''],
     ['unit_price_cents','int','COPY','The price actually paid (R12)', 1],
     ['quantity','int','CHK','Must be more than 0']]}
+];
+
+// Small dashed boxes standing for a table drawn in another diagram.
+const REFS = [
+  {d:'records', id:'users', x:330, y:100},
+  {d:'records', id:'stores', x:330, y:200}
 ];
 
 const DIAGRAMS = {
@@ -283,6 +359,13 @@ const DIAGRAMS = {
       [[[930,525],[882,525]]],
       [[[1180,707],[1196,707],[1196,313],[1182,313]]]
     ]},
+  records: {w:910, h:380,
+    zones:[[15,895,'Platform tables: no RLS, protected by the API\u2019s guards and grants']],
+    lines:[
+      [[[280,125],[328,125]], 'user_id', 290, 117],
+      [[[630,125],[582,125]], 'actor_user_id', 590, 117],
+      [[[630,169],[606,169],[606,222],[582,222]], 'store_id', 590, 160]
+    ]},
   shop: {w:910, h:650,
     zones:[[15,895,'Store tables: every row has store_id \u2192 stores.id']],
     lines:[
@@ -294,31 +377,55 @@ const DIAGRAMS = {
     ]}
 };
 
+const POLICIES = [
+  ['store_isolation','the 10 store tables','Rows of the store set for this transaction','read and write (a write into another store is refused)','Step 4'],
+  ['own_memberships','memberships','Your own memberships, in every store, only when no store is set','read only','Step 4, used by GET /me/stores; limited in 9.1'],
+  ['own_roles','roles','The role you hold, in each of your stores, only when no store is set','read only','Step 8.2; limited in 9.1'],
+  ['own_role_permissions','role_permissions','The permissions of that role, only when no store is set','read only','Step 8.2; limited in 9.1']
+];
+
+const GRANTS = [
+  ['The 10 store tables','select, insert, update, delete','Limited to one store by Row-Level Security'],
+  ['platform_roles, platform_role_permissions, platform_members, platform_invitations, sessions','select, insert, update, delete','Protected by the API\u2019s guards'],
+  ['stores, users','select, insert, update','Never deleted in Phase 1'],
+  ['permissions','select','Changed by migrations only'],
+  ['audit_logs','select, insert','Append-only: nobody can change or erase an entry']
+];
+
 const RULES = [
+  ['Leaks between stores','RLS: ENABLE + FORCE on 10 tables','Each transaction sets its store; Postgres returns only that store\u2019s rows, even if a query forgets the filter.','N1'],
+  ['Cross-store references','FK (store_id, role_id) \u2192 roles (store_id, id)','acme\u2019s membership cannot use bolt\u2019s role, and acme\u2019s cart cannot hold bolt\u2019s product.','N1'],
+  ['Erasing the audit trail','grant: select, insert only','The API\u2019s login cannot UPDATE or DELETE audit_logs, so a bug cannot hide an admin look.','R15'],
+  ['Stolen tokens and links','token_hash in sessions and invitations','A database leak gives no working refresh token and no working invite link.','R2, R3'],
   ['Lost updates','products.version','Two staff save the same product: the second save matches 0 rows and is told to reload.','R8'],
   ['Overselling','CHECK (stock_quantity >= 0)','Two shoppers buy the last item: the second update would go below 0, so it is refused.','R11'],
   ['Duplicate orders','UNIQUE (store_id, idempotency_key)','Pay is clicked twice: the second insert hits the unique key, and the first order is returned.','R11'],
   ['Clashing names','UNIQUE (store_id, slug) / (store_id, sku)','Unique within a store, not across stores: both stores may sell a blue-mug.','R5, R6'],
   ['Changed history','order_items snapshot + RESTRICT','Past orders keep their titles and prices, and an ordered variant cannot be deleted.','R12'],
-  ['Leaks between stores','store_id on every store table','Every row can be filtered by store without a join; Step 4 makes Postgres enforce it.','N1'],
-  ['Cross-store references','FK (store_id, role_id) \u2192 roles (store_id, id)','acme\u2019s membership cannot use bolt\u2019s role, and acme\u2019s cart cannot hold bolt\u2019s product.','N1'],
   ['Wrong-side permissions','scope CHECK + FK (permission_key, scope)','A store role can never hold a platform permission such as stores:read.','R14, R16'],
-  ['Deleting a role in use','memberships.role_id ON DELETE RESTRICT','People must be moved to another role first, so nobody is left without one.','R14'],
-  ['Stolen invite links','token_hash + partial UNIQUE','A database leak gives no working links, and each person has at most one open invite per store.','R3']
+  ['Deleting a role in use','role_id ON DELETE RESTRICT (memberships, store_invitations)','People must be moved to another role first, and waiting invites revoked, so nobody is left without one.','R14'],
+  ['Two Owner roles','UNIQUE (store_id) WHERE is_system','Each store has exactly one Owner role, and the platform one Super Admin role.','R3, R15']
 ];
 
 const CODE_RULES = [
-  ['Never locked out','A store always has at least one Owner, and the platform at least one Super Admin. Checked in the transaction that changes a membership.','R3, R16'],
-  ['No privilege escalation','A role you create, edit or assign may only hold permissions you have yourself.','R14'],
-  ['System roles are locked','Owner and Super Admin (is_system) cannot be edited or deleted.','R14, R15'],
-  ['Invite links work once','Accepting checks expires_at and accepted_at, then creates the membership and sets accepted_at in one transaction.','R3']
+  ['Permissions on every request','A guard checks the route\u2019s permission against the database on each request, so removing someone works at once, even with a still-valid token.','R3, R15'],
+  ['The first Super Admin','Made only by pnpm seed:super-admin, which refuses once one exists; a lock stops two runs at once from making two.','R15'],
+  ['Never locked out','A store always has at least one Owner (Step 9, with a lock per store); the platform at least one Super Admin (Phase 1b).','R3, R16'],
+  ['No privilege escalation','You can only grant, or touch, permissions you have yourself (Step 9: canGrant, on both sides: what you give and whom you touch).','R14'],
+  ['System roles are locked','Owner and Super Admin (is_system) cannot be edited or deleted (Step 9 for Owner).','R14, R15']
+];
+
+const PENDING = [
+  ['own_memberships, own_roles, own_role_permissions','Applied in every request, so inside a store they added your rows from other stores','Applied only when no store is set (GET /me/stores)'],
+  ['store_invitations','accepted_at column; UNIQUE (store_id, email) WHERE accepted_at IS NULL','No accepted_at; UNIQUE (store_id, email); a row is deleted when accepted'],
+  ['platform_invitations','accepted_at column; UNIQUE (email) WHERE accepted_at IS NULL','No accepted_at; UNIQUE (email)']
 ];
 
 const MAP = [
   ['R1 Sign up and create a store','users, stores, memberships, roles (Owner and Staff created with the store)'],
-  ['R2 Sign in','users (sessions are decided in Step 5)'],
+  ['R2 Sign in, stay signed in','users, sessions'],
   ['R3 Invite staff with a role','store_invitations, memberships'],
-  ['R4 Several stores','memberships'],
+  ['R4 Several stores','memberships (own_memberships), roles (own_roles)'],
   ['R5 Manage products, R8 no lost updates','products'],
   ['R6 Variants and prices, R7 stock','product_variants'],
   ['R9 Browse a store','products, product_variants'],
@@ -326,7 +433,7 @@ const MAP = [
   ['R11 Checkout','orders, order_items, product_variants (stock), stores (order number)'],
   ['R12 See orders, R13 status','orders, order_items'],
   ['R14 Custom store roles','permissions, roles, role_permissions'],
-  ['R15 Super Admin (1a)','platform_members, platform_roles, platform_role_permissions'],
+  ['R15 Super Admin (1a)','platform_members, platform_roles, platform_role_permissions, audit_logs'],
   ['R16 Platform roles and staff (1b)','platform_roles, platform_role_permissions, platform_invitations']
 ];
 
@@ -343,12 +450,20 @@ function tableSvg(t) {
       <text x="${t.x+48}" y="${y}" font-size="13" font-weight="${c[4]?700:500}" fill="currentColor">${esc(c[0])}</text>
       <text x="${t.x+W-10}" y="${y}" font-size="12" text-anchor="end" fill="var(--slate)">${esc(c[1])}</text>`;
   }).join('');
+  const badge = t.phase || (t.rls ? 'RLS' : '');
   return `<g class="tbl" data-id="${t.id}" tabindex="0" role="button" aria-label="${t.id}: show details">
-    <rect class="frame" x="${t.x}" y="${t.y}" width="${W}" height="${hOf(t)}" rx="6" fill="var(--card)" stroke="var(--line)"/>
+    <rect class="frame" x="${t.x}" y="${t.y}" width="${W}" height="${hOf(t)}" rx="6" fill="var(--card)" stroke="${t.todo ? 'var(--slate)' : 'var(--line)'}" ${t.todo ? 'stroke-width="1.5" stroke-dasharray="6 4"' : ''}/>
     <path class="head" d="M${t.x} ${t.y+6}a6 6 0 0 1 6-6h${W-12}a6 6 0 0 1 6 6v${HEAD-6}h-${W}z" fill="currentColor"/>
     <text class="hname" x="${t.x+12}" y="${t.y+21}" font-size="14" font-weight="800" fill="var(--bg)">${t.id}</text>
-    ${t.phase ? `<text class="hname" x="${t.x+W-10}" y="${t.y+21}" font-size="11" font-weight="700" text-anchor="end" fill="var(--bg)">${t.phase}</text>` : ''}
+    ${badge ? `<text class="hname" x="${t.x+W-10}" y="${t.y+21}" font-size="11" font-weight="700" text-anchor="end" fill="var(--bg)">${badge}</text>` : ''}
     ${rows}</g>`;
+}
+
+function refSvg(r) {
+  return `<g class="tbl" data-id="${r.id}" tabindex="0" role="button" aria-label="${r.id}: show details">
+    <rect class="frame" x="${r.x}" y="${r.y}" width="${W}" height="44" rx="6" fill="var(--card)" stroke="currentColor" stroke-width="1.5" stroke-dasharray="6 4"/>
+    <text x="${r.x+14}" y="${r.y+27}" font-size="14" font-weight="800" fill="currentColor">${r.id}</text>
+    <text x="${r.x+W-12}" y="${r.y+27}" font-size="12" text-anchor="end" fill="var(--slate)">drawn above</text></g>`;
 }
 
 function lineSvg([pts, label, lx, ly, anchor]) {
@@ -367,10 +482,11 @@ for (const [key, D] of Object.entries(DIAGRAMS)) {
     ${D.zones.map(([x1, x2, name]) => `<rect x="${x1}" y="18" width="${x2-x1}" height="${D.h-28}" rx="10" fill="var(--zone)"/>
       <text x="${x1+15}" y="44" font-size="14" font-weight="800" fill="currentColor">${esc(name)}</text>`).join('')}
     ${D.lines.map(lineSvg).join('').replaceAll('url(#arrow)', `url(#arrow-${key})`)}
-    ${T.filter(t => t.d === key).map(tableSvg).join('')}`;
+    ${T.filter(t => t.d === key).map(tableSvg).join('')}
+    ${REFS.filter(r => r.d === key).map(refSvg).join('')}`;
 }
 
-const GROUPS = ['Store side', 'Shared', 'Platform', 'Shop'];
+const GROUPS = ['Store side', 'Shared', 'Platform', 'Records', 'Shop'];
 const picker = document.getElementById('picker');
 picker.innerHTML = GROUPS.map(g => `<div class="pgroup"><span>${g}</span>${
   T.filter(t => t.g === g).map(t => `<button type="button" data-id="${t.id}" aria-pressed="false">${t.id}</button>`).join('')}</div>`).join('');
@@ -380,13 +496,14 @@ function select(id) {
   if (!t) return;
   document.querySelectorAll('.tbl').forEach(g => {
     const on = g.dataset.id === id;
-    g.querySelector('.head').setAttribute('fill', on ? 'var(--yel)' : 'currentColor');
+    g.querySelector('.head')?.setAttribute('fill', on ? 'var(--yel)' : 'currentColor');
     g.querySelectorAll('.hname').forEach(n => n.setAttribute('fill', on ? '#101418' : 'var(--bg)'));
   });
   picker.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.id === id)));
   document.getElementById('d-name').textContent = t.id;
   document.getElementById('d-tags').innerHTML = t.stories.map(s => `<span class="tag">${s}</span>`).join('') +
-    (t.phase ? `<span class="tag alt">${t.phase}</span>` : '');
+    `<span class="tag alt">${t.todo ? 'Used from ' : 'In use since '}${esc(t.since)}</span>` +
+    (t.rls ? '<span class="tag alt">RLS</span>' : '');
   document.getElementById('d-what').textContent = t.what;
   document.getElementById('d-cols').innerHTML = t.cols.map(c =>
     `<tr><td><code>${esc(c[0])}</code>${c[2] ? ` <small>${c[2]}</small>` : ''}</td><td><code>${esc(c[1])}</code></td><td>${esc(c[3] || '')}</td></tr>`).join('');
@@ -406,7 +523,14 @@ document.querySelectorAll('svg.er').forEach(svg => {
 });
 picker.addEventListener('click', e => { const b = e.target.closest('button'); if (b) select(b.dataset.id); });
 
+const rowsHtml = rows => rows.map(r => `<tr>${r.map((c, i) => `<td>${i === 0 ? `<code>${esc(c)}</code>` : esc(c)}</td>`).join('')}</tr>`).join('');
+document.getElementById('policies').innerHTML = rowsHtml(POLICIES);
+document.getElementById('grants').innerHTML = rowsHtml(GRANTS);
+document.getElementById('pending').innerHTML = rowsHtml(PENDING);
+
 const ruleHtml = r => `<div class="rule"><h3>${esc(r[0])}</h3>${r.length === 4 ? `<code>${esc(r[1])}</code>` : ''}<p>${esc(r[r.length-2])}</p><span class="r">${r[r.length-1]}</span></div>`;
+document.getElementById('rules-title').textContent = `${RULES.length} bugs the database itself prevents`;
+document.getElementById('code-rules-title').textContent = `${CODE_RULES.length} rules only the code can enforce`;
 document.getElementById('rules').innerHTML = RULES.map(ruleHtml).join('');
 document.getElementById('code-rules').innerHTML = CODE_RULES.map(ruleHtml).join('');
 document.getElementById('map').innerHTML = MAP.map(m => `<tr><td>${esc(m[0])}</td><td>${esc(m[1])}</td></tr>`).join('');

@@ -173,11 +173,14 @@ Creating a store also creates its **Owner** role (all store permissions) and a d
 | `invited_by` | uuid FK → users | |
 | `token_hash` | text, **unique** | The link carries the real token; only its hash is stored, so a database leak gives no working links |
 | `expires_at` | timestamptz | 7 days |
-| `accepted_at` | timestamptz, nullable | Set once used: a link works only once |
 | `created_at` | timestamptz | |
 
-`UNIQUE (store_id, email) WHERE accepted_at IS NULL` (a **partial unique index**): at most one open
-invite per person per store. Accepting = in one transaction, insert the membership and set `accepted_at`.
+The table holds only invites that are still **waiting** (changed in Step 9, migration
+`20261224120000_waiting_invitations_only`): `UNIQUE (store_id, email)`, at most one per person per
+store. Accepting = in one transaction, insert the membership and **delete** the invite, so a link
+works only once; the history (who invited whom, when accepted) is in `audit_logs`. Before Step 9
+accepted invites were kept with an `accepted_at` column, but with `RESTRICT` they would have
+blocked deleting their role forever.
 
 ### Platform side (R15, R16): same pattern, no `store_id`
 
@@ -354,7 +357,7 @@ We only add indexes a real query needs. Each index makes writes a bit slower.
 | A cart | Its items go too (`CASCADE`) | |
 | A role **still assigned to someone** | **Refused** (`RESTRICT` from memberships) → reassign people first | Nobody ends up without a role |
 | A role with nobody on it | Its permission rows go too (`CASCADE`) | |
-| An invitation | Kept after use (`accepted_at` set) | A record of who invited whom |
+| An invitation | Deleted when accepted or revoked (since Step 9) | The record of who invited whom is in `audit_logs`; a kept row would block deleting its role (`RESTRICT`) |
 | A store or user | Not possible in Phase 1 | Deleting a whole tenant is its own feature (data export, legal rules) |
 
 ---
