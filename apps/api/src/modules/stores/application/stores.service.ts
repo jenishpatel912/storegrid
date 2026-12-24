@@ -20,6 +20,12 @@ export class StoresService {
     return store;
   }
 
+  /** Several stores by id, in no particular order; ids that do not exist are left out. */
+  async findMany(storeIds: string[]): Promise<StoreRecord[]> {
+    if (storeIds.length === 0) return [];
+    return this.stores.findManyByIds(storeIds);
+  }
+
   async rename(storeId: string, name: string): Promise<StoreRecord> {
     return this.stores.rename(storeId, name);
   }

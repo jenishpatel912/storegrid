@@ -77,6 +77,13 @@ Uses the `app.user_id` policy from Step 4: with no store set, you see only your 
 every store. Answer per store: id, address (slug), name, role name, and its permission keys, so the
 web app can hide buttons you cannot use (the API still checks every request).
 
+**Added while building:** with no store set, `roles` and `role_permissions` showed nothing (only
+`memberships` had a "your own rows" policy), so the role could not be read. Migration
+`own_roles_read` adds two read-only policies: you may read **the role you hold** in each of your
+stores, and its permissions. That is less than you already see inside the store (there, all its
+roles). Response: `{ "stores": [...] }`, oldest membership first; an object so paging can be added
+without breaking clients.
+
 ### The first Super Admin (8.3)
 
 `pnpm seed:super-admin` asks for an email and a password (hidden while typing). For scripts and

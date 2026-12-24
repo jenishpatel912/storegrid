@@ -7,6 +7,7 @@ import { AuthController } from './api/auth.controller.js';
 import { AuthGuard } from './api/auth.guard.js';
 import { MeController } from './api/me.controller.js';
 import { LoginService } from './application/login.service.js';
+import { MyStoresService } from './application/my-stores.service.js';
 import { ProfileService } from './application/profile.service.js';
 import { SessionsService } from './application/sessions.service.js';
 import { SignUpService } from './application/sign-up.service.js';
@@ -24,6 +25,7 @@ import { UsersRepository } from './infrastructure/users.repository.js';
     { provide: APP_GUARD, useClass: AuthGuard },
     SignUpService,
     ProfileService,
+    MyStoresService,
     LoginService,
     SessionsService,
     PasswordHasher,

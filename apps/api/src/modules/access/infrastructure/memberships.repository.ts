@@ -2,6 +2,12 @@ import { Injectable } from '@nestjs/common';
 import type { TenantTx } from '../../../platform/database/tenant-db.js';
 import type { StorePermission } from '../domain/permissions.js';
 
+export interface MembershipOfUser {
+  storeId: string;
+  roleName: string;
+  permissions: StorePermission[];
+}
+
 /** Queries `memberships` (module rule 2). */
 @Injectable()
 export class MembershipsRepository {
@@ -32,5 +38,32 @@ export class MembershipsRepository {
       select: { userId: true },
     });
     return found !== null;
+  }
+
+  /**
+   * Every store the user belongs to, with the role they hold there and its permissions.
+   * `tx` must have no store set (TenantDb.runForCurrentUser): then Row-Level Security shows only
+   * the user's own memberships and roles (policies own_memberships, own_roles, own_role_permissions).
+   */
+  async listOfUser(tx: TenantTx, userId: string): Promise<MembershipOfUser[]> {
+    const rows = await tx.membership.findMany({
+      where: { userId },
+      orderBy: { createdAt: 'asc' },
+      select: {
+        storeId: true,
+        role: {
+          select: {
+            name: true,
+            permissions: { select: { permissionKey: true }, orderBy: { permissionKey: 'asc' } },
+          },
+        },
+      },
+    });
+    return rows.map((row) => ({
+      storeId: row.storeId,
+      roleName: row.role.name,
+      // The keys come from the permissions table, which a test keeps equal to STORE_PERMISSIONS.
+      permissions: row.role.permissions.map((p) => p.permissionKey as StorePermission),
+    }));
   }
 }
