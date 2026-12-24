@@ -1,4 +1,6 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
+import type { PrismaClient } from '../../../generated/prisma/client.js';
+import { PRISMA } from '../../../platform/database/prisma.js';
 import { uniqueViolation } from '../../../platform/database/prisma-errors.js';
 import type { TenantTx } from '../../../platform/database/tenant-db.js';
 
@@ -14,6 +16,37 @@ const STORE_FIELDS = { id: true, slug: true, name: true, currency: true } as con
 /** The only code that queries `stores` (module rule 2). No RLS: a store's slug and name are public. */
 @Injectable()
 export class StoresRepository {
+  constructor(@Inject(PRISMA) private readonly prisma: PrismaClient) {}
+
+  async findById(id: string): Promise<StoreRecord | null> {
+    return this.prisma.store.findUnique({ where: { id }, select: STORE_FIELDS });
+  }
+
+  async findManyByIds(ids: string[]): Promise<StoreRecord[]> {
+    return this.prisma.store.findMany({ where: { id: { in: ids } }, select: STORE_FIELDS });
+  }
+
+  /**
+   * One page of all stores, oldest first, for platform staff. Cursor paging: "the next `take`
+   * stores after this id". Uses the primary key index, so page 1000 costs the same as page 1
+   * (OFFSET would read and throw away every row before the page). UUIDv7 ids sort by creation time.
+   */
+  async listPage(
+    tx: TenantTx,
+    page: { after?: string; take: number },
+  ): Promise<(StoreRecord & { createdAt: Date })[]> {
+    return tx.store.findMany({
+      where: page.after ? { id: { gt: page.after } } : {},
+      orderBy: { id: 'asc' },
+      take: page.take,
+      select: { ...STORE_FIELDS, createdAt: true },
+    });
+  }
+
+  async rename(id: string, name: string): Promise<StoreRecord> {
+    return this.prisma.store.update({ where: { id }, data: { name }, select: STORE_FIELDS });
+  }
+
   async slugExists(tx: TenantTx, slug: string): Promise<boolean> {
     return (await tx.store.count({ where: { slug } })) > 0;
   }

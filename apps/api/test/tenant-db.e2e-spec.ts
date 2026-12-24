@@ -119,6 +119,19 @@ describe('TenantDb (real Postgres, as app_user)', () => {
       );
     });
   });
+
+  it('runOnPlatform sets no store and no user, even inside a request that has both', async () => {
+    // Runs after the RLS test above, so both stores have a product that must stay hidden.
+    const seen = await context.run({ storeId: STORE_A, userId: USER }, () =>
+      tenantDb.runOnPlatform(async (tx) => ({
+        settings: await readSettings(tx),
+        products: await tx.product.count(),
+        stores: await tx.store.count(), // a platform table: usable
+      })),
+    );
+    expect(seen).toEqual({ settings: [{ store: '', user: '' }], products: 0, stores: 2 });
+  });
+
   describe('runForNewStore', () => {
     it('starts with no store, then works in the new store after enterStore', async () => {
       const [before, after] = await tenantDb.runForNewStore(async (tx, enterStore) => {

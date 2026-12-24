@@ -29,6 +29,14 @@ export class StoreContext {
     return this.cls.isActive() ? this.cls.get('userId') : undefined;
   }
 
+  /** The store a guard checked for this request. Throws if none was set (a missing guard). */
+  requireStoreId(): string {
+    const storeId = this.storeId;
+    if (!storeId)
+      throw new Error('No store in the request context: is the route missing a store guard?');
+    return storeId;
+  }
+
   setStore(storeId: string): void {
     this.cls.set('storeId', uuid.parse(storeId));
   }

@@ -64,3 +64,11 @@ Create a sub-folder only when the first file for it exists. `modules/health` has
 - Every route needs a valid access token (global `AuthGuard`, identity module). Open one only with
   `@Public()` (`src/common/public.decorator.ts`), and add it to `PUBLIC_ROUTES` in
   `test/auth-guard.e2e-spec.ts`. The signed-in user's id: `StoreContext.userId`.
+- Every locked route has exactly one access rule (the route-scan test checks it):
+  `@RequirePermission('products:write')` or `@RequireMembership()` for `stores/:storeId/...` routes
+  (`modules/access/api/store-access.decorators.ts`; import `AccessModule`), or `@SignedIn()` for
+  routes about the caller (`/me`). In a store route read the store with
+  `StoreContext.requireStoreId()`, never from the URL: it is the store the guard checked.
+- StoreGrid staff routes: `@RequirePlatformPermission('stores:read')` (`modules/access/api/platform-access.decorators.ts`),
+  under `/admin/...` only. Record every admin access with `AuditLog.record(tx, action, { storeId })`
+  (import `AuditModule`) inside the same transaction as the read or change.

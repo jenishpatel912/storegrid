@@ -24,7 +24,8 @@
     "db:deploy": "pnpm --filter @storegrid/api db:deploy",
     "db:studio": "pnpm --filter @storegrid/api db:studio",
     "db:check": "pnpm --filter @storegrid/api db:check",
-    "auth:keys": "pnpm --filter @storegrid/api --silent auth:keys"
+    "auth:keys": "pnpm --filter @storegrid/api --silent auth:keys",
+    "seed:super-admin": "pnpm --filter @storegrid/api build && pnpm --filter @storegrid/api --silent seed:super-admin"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

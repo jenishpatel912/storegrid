@@ -16,7 +16,8 @@
     "db:deploy": "prisma migrate deploy",
     "db:studio": "prisma studio",
     "db:check": "prisma migrate diff --from-migrations prisma/migrations --to-schema prisma/schema.prisma --exit-code",
-    "auth:keys": "node scripts/generate-auth-keys.js"
+    "auth:keys": "node scripts/generate-auth-keys.js",
+    "seed:super-admin": "node dist/seed-super-admin.js"
   },
   "dependencies": {
     "@nestjs/common": "^12.7.3",
