@@ -171,13 +171,14 @@ GET /admin/stores/{acme}      by the Super Admin
 
 <section class="band">
   <div class="wrap">
-    <h2>Planned for Step 9: invitations hold only waiting invites</h2>
+    <h2>Changed in Step 9: waiting invites only, and “your own rows” only outside a store</h2>
     <div class="pending">
-      <span class="tag alt">Not applied yet: waiting for the Step 9 plan's approval</span>
-      <p><b>Problem.</b> Accepted invitations are kept, and each one points to its role with RESTRICT. So a role that was ever used in an invite could never be deleted, even when nobody holds it any more.</p>
-      <p><b>Change.</b> Accepting an invite deletes its row, in the same transaction that adds the membership; the history goes to <code>audit_logs</code>, which nobody can change or erase.</p>
+      <span class="tag">Applied: migrations 20261224090000_own_rows_only_outside_store and 20261224120000_waiting_invitations_only</span>
+      <p><b>Invitations.</b> Kept after use, each accepted invitation would have pointed to its role with RESTRICT forever, so a role ever used in an invite could never be deleted.</p>
+      <p>Now accepting an invite deletes its row, in the same transaction that adds the membership; the history goes to <code>audit_logs</code>, which nobody can change or erase.</p>
+      <p><b>Policies (bug fix, 9.1).</b> Policies are combined with OR, so inside a store the “your own rows” policies also showed your rows from your <i>other</i> stores. They now apply only when no store is set.</p>
       <table class="stack">
-        <thead><tr><th>Table</th><th>Today</th><th>After Step 9</th></tr></thead>
+        <thead><tr><th>What</th><th>Before Step 9</th><th>Since Step 9</th></tr></thead>
         <tbody id="pending"></tbody>
       </table>
     </div>
@@ -207,17 +208,16 @@ const T = [
     ['currency','char(3)','CHK','One currency per store, e.g. USD, EUR, INR'],
     ['next_order_number','int','','Counter: each store\u2019s orders start at #1001'],
     [TS,'timestamptz','',TSD]]},
-  {id:'store_invitations', g:'Store side', d:'access', x:30, y:290, rls:1, todo:1, since:'Step 9 (planned)', stories:['R3'], what:'An invite waiting to be accepted. The person may have no account yet. The link carries a random token, but only its hash is stored, so a database leak gives nobody a working link. A partial unique index allows one open invite per email per store. Step 9 plans a change: see \u201cPlanned for Step 9\u201d below.', cols:[
+  {id:'store_invitations', g:'Store side', d:'access', x:30, y:290, rls:1, since:'Step 9', stories:['R3'], what:'An invite waiting to be accepted. The person may have no account yet. The link carries a random token, but only its hash is stored, so a database leak gives nobody a working link. Only waiting invites are kept: accepting or revoking deletes the row (the history is in audit_logs), so a plain unique index allows one invite per email per store. See \u201cChanged in Step 9\u201d below.', cols:[
     ['id','uuid','PK',''],
     ['store_id','uuid','FK',''],
-    ['email','text','CHK','Lowercase; UNIQUE (store_id, email) WHERE accepted_at IS NULL'],
+    ['email','text','CHK','Lowercase; UNIQUE (store_id, email): one waiting invite per person'],
     ['role_id','uuid','FK','The role they get; must be a role of this store; RESTRICT'],
     ['invited_by','uuid','FK','Who sent it; points to users'],
     ['token_hash','text','UQ','Hash of the token in the link, like a password hash', 1],
     ['expires_at','timestamptz','','7 days after sending'],
-    ['accepted_at','timestamptz','','NULL until used (Step 9 plans to drop this column)'],
     ['created_at','timestamptz','','']]},
-  {id:'memberships', g:'Store side', d:'access', x:330, y:60, rls:1, since:'Step 7', stories:['R1','R3','R4'], what:'Who works in which store, with which role. A many-to-many table: one user in many stores, one store with many users. The primary key (store_id, user_id) means a person is in a store at most once. Policies: store_isolation (this store\u2019s rows), and own_memberships (your own rows in every store, read only) for GET /me/stores.', cols:[
+  {id:'memberships', g:'Store side', d:'access', x:330, y:60, rls:1, since:'Step 7', stories:['R1','R3','R4'], what:'Who works in which store, with which role. A many-to-many table: one user in many stores, one store with many users. The primary key (store_id, user_id) means a person is in a store at most once. Policies: store_isolation (this store\u2019s rows), and own_memberships (your own rows in every store, read only, and only when no store is set) for GET /me/stores.', cols:[
     ['store_id','uuid','PK','Part of the key; points to stores'],
     ['user_id','uuid','PK','Part of the key; points to users; also indexed for \u201cmy stores\u201d'],
     ['role_id','uuid','FK','FK (store_id, role_id) \u2192 roles: can only be a role of this same store; RESTRICT, so a role in use cannot be deleted', 1],
@@ -228,7 +228,7 @@ const T = [
     ['name','text','UQ','Unique per store: one \u201cManager\u201d in acme, another in bolt'],
     ['is_system','boolean','UQ','true for Owner: cannot be edited or deleted; at most one per store', 1],
     [TS,'timestamptz','',TSD]]},
-  {id:'role_permissions', g:'Store side', d:'access', x:330, y:480, rls:1, since:'Step 7', stories:['R14'], what:'Which permissions a store role holds. One row per role and permission. Deleting a role deletes its rows here (CASCADE). Policies: store_isolation, and own_role_permissions (Step 8.2): the permissions of the role you hold.', cols:[
+  {id:'role_permissions', g:'Store side', d:'access', x:330, y:480, rls:1, since:'Step 7', stories:['R14'], what:'Which permissions a store role holds. One row per role and permission. Deleting a role deletes its rows here (CASCADE). Policies: store_isolation, and own_role_permissions (Step 8.2): with no store set, the permissions of the role you hold.', cols:[
     ['store_id','uuid','FK',''],
     ['role_id','uuid','PK','Part of the key; FK (store_id, role_id) \u2192 roles'],
     ['permission_key','text','PK','Part of the key; e.g. orders:write'],
@@ -258,12 +258,11 @@ const T = [
     ['scope','enum','CHK','Always \u2018platform\u2019: a platform role can never hold a store permission', 1]]},
   {id:'platform_invitations', g:'Platform', d:'access', x:930, y:620, todo:1, phase:'Phase 1b', since:'Phase 1b', stories:['R16'], what:'An invite to join the platform staff. The same rules as store_invitations: hashed token, expires, works once. Built in Phase 1b.', cols:[
     ['id','uuid','PK',''],
-    ['email','text','CHK','Lowercase'],
+    ['email','text','CHK','Lowercase; UNIQUE (email): one waiting invite per person'],
     ['role_id','uuid','FK','Points to platform_roles'],
     ['invited_by','uuid','FK','Points to users'],
     ['token_hash','text','UQ','Only the hash is stored', 1],
     ['expires_at','timestamptz','',''],
-    ['accepted_at','timestamptz','','NULL until used (Step 9 plans to drop this column)'],
     ['created_at','timestamptz','','']]},
   // ---- records diagram ----
   {id:'sessions', g:'Records', d:'records', x:30, y:60, since:'Step 7', stories:['R2'], what:'One row per signed-in device. The refresh token in the cookie is \u201csession id . secret\u201d; only a SHA-256 hash of the secret is stored. Each refresh swaps in a new secret (rotation). The old one still works for 30 seconds (two tabs); used later, it means theft, and the session is revoked.', cols:[
@@ -380,9 +379,9 @@ const DIAGRAMS = {
 
 const POLICIES = [
   ['store_isolation','the 10 store tables','Rows of the store set for this transaction','read and write (a write into another store is refused)','Step 4'],
-  ['own_memberships','memberships','Your own memberships, in every store','read only','Step 4, used by GET /me/stores'],
-  ['own_roles','roles','The role you hold, in each of your stores','read only','Step 8.2'],
-  ['own_role_permissions','role_permissions','The permissions of that role','read only','Step 8.2']
+  ['own_memberships','memberships','Your own memberships, in every store, only when no store is set','read only','Step 4, used by GET /me/stores; limited in 9.1'],
+  ['own_roles','roles','The role you hold, in each of your stores, only when no store is set','read only','Step 8.2; limited in 9.1'],
+  ['own_role_permissions','role_permissions','The permissions of that role, only when no store is set','read only','Step 8.2; limited in 9.1']
 ];
 
 const GRANTS = [
@@ -404,19 +403,20 @@ const RULES = [
   ['Clashing names','UNIQUE (store_id, slug) / (store_id, sku)','Unique within a store, not across stores: both stores may sell a blue-mug.','R5, R6'],
   ['Changed history','order_items snapshot + RESTRICT','Past orders keep their titles and prices, and an ordered variant cannot be deleted.','R12'],
   ['Wrong-side permissions','scope CHECK + FK (permission_key, scope)','A store role can never hold a platform permission such as stores:read.','R14, R16'],
-  ['Deleting a role in use','memberships.role_id ON DELETE RESTRICT','People must be moved to another role first, so nobody is left without one.','R14'],
+  ['Deleting a role in use','role_id ON DELETE RESTRICT (memberships, store_invitations)','People must be moved to another role first, and waiting invites revoked, so nobody is left without one.','R14'],
   ['Two Owner roles','UNIQUE (store_id) WHERE is_system','Each store has exactly one Owner role, and the platform one Super Admin role.','R3, R15']
 ];
 
 const CODE_RULES = [
   ['Permissions on every request','A guard checks the route\u2019s permission against the database on each request, so removing someone works at once, even with a still-valid token.','R3, R15'],
   ['The first Super Admin','Made only by pnpm seed:super-admin, which refuses once one exists; a lock stops two runs at once from making two.','R15'],
-  ['Never locked out','A store always has at least one Owner, and the platform at least one Super Admin (Step 9, with a lock).','R3, R16'],
-  ['No privilege escalation','You can only grant, or touch, permissions you have yourself (Step 9: assertCanGrant).','R14'],
-  ['System roles are locked','Owner and Super Admin (is_system) cannot be edited or deleted (Step 9).','R14, R15']
+  ['Never locked out','A store always has at least one Owner (Step 9, with a lock per store); the platform at least one Super Admin (Phase 1b).','R3, R16'],
+  ['No privilege escalation','You can only grant, or touch, permissions you have yourself (Step 9: canGrant, on both sides: what you give and whom you touch).','R14'],
+  ['System roles are locked','Owner and Super Admin (is_system) cannot be edited or deleted (Step 9 for Owner).','R14, R15']
 ];
 
 const PENDING = [
+  ['own_memberships, own_roles, own_role_permissions','Applied in every request, so inside a store they added your rows from other stores','Applied only when no store is set (GET /me/stores)'],
   ['store_invitations','accepted_at column; UNIQUE (store_id, email) WHERE accepted_at IS NULL','No accepted_at; UNIQUE (store_id, email); a row is deleted when accepted'],
   ['platform_invitations','accepted_at column; UNIQUE (email) WHERE accepted_at IS NULL','No accepted_at; UNIQUE (email)']
 ];

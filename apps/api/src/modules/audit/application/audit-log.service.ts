@@ -15,7 +15,8 @@ export type AuditAction =
   | 'store.member.role_changed'
   | 'store.member.removed'
   | 'store.invitation.created'
-  | 'store.invitation.revoked';
+  | 'store.invitation.revoked'
+  | 'store.invitation.accepted';
 
 export interface AuditDetails {
   storeId?: string;

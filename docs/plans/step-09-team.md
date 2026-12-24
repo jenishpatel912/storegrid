@@ -1,6 +1,6 @@
 # Step 9: Team (invitations and custom roles)
 
-**Status:** approved (2026-12-24). Technical choices made by Claude at the user's request
+**Status:** built (2026-12-24): pieces 9.1 to 9.4. Approved 2026-12-24. Technical choices made by Claude at the user's request
 (scalable, robust, production grade); product answers at the end.
 
 **What this builds:** an Owner builds a team. They make roles from the permission list (R14), invite

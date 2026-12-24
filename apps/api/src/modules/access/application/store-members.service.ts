@@ -37,6 +37,15 @@ export class StoreMembersService {
     return member;
   }
 
+  /** Adds a member to this store. 409 if they already are one (the primary key decides). */
+  async add(tx: TenantTx, userId: string, roleId: string): Promise<void> {
+    const storeId = this.context.requireStoreId();
+    if (await this.isMember(tx, userId)) {
+      throw new ConflictException('You are already a member of this store.');
+    }
+    await this.memberships.create(tx, { storeId, userId, roleId });
+  }
+
   async isMember(tx: TenantTx, userId: string): Promise<boolean> {
     const found = await this.memberships.findInStore(tx, this.context.requireStoreId(), userId);
     return found !== null;

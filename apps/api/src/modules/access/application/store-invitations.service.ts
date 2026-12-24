@@ -1,7 +1,7 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { StoreContext } from '../../../platform/database/store-context.js';
 import type { TenantTx } from '../../../platform/database/tenant-db.js';
-import { INVITE_TTL_MS, newInviteToken } from '../domain/invite-token.js';
+import { hashInviteToken, INVITE_TTL_MS, newInviteToken } from '../domain/invite-token.js';
 import {
   type InvitationRecord,
   InvitationsRepository,
@@ -9,6 +9,13 @@ import {
 import type { RoleRecord } from '../infrastructure/roles.repository.js';
 
 export type { InvitationRecord } from '../infrastructure/invitations.repository.js';
+
+/**
+ * One answer for every bad link: unknown, used, revoked, expired, or for another store. Someone
+ * guessing links learns nothing about which invites exist.
+ */
+export const invalidLink = () =>
+  new NotFoundException('This invite link is not valid or has expired.');
 
 /**
  * The building blocks for a store's invitations, for the team module's use cases. Every method
@@ -57,6 +64,32 @@ export class StoreInvitationsService {
       createdAt: input.now,
     };
     return { invitation, token };
+  }
+
+  /**
+   * The invite behind a link, if it is waiting and unexpired. `tx` must be in the link's store:
+   * a link with the wrong store finds nothing, because RLS hides the other store's invites.
+   */
+  async findByToken(tx: TenantTx, token: string, now: Date): Promise<InvitationRecord> {
+    const found = await this.invitations.findValidByTokenHash(
+      tx,
+      this.context.requireStoreId(),
+      hashInviteToken(token),
+      now,
+    );
+    if (!found) throw invalidLink();
+    return found;
+  }
+
+  /** Uses the invite up: deleted, so the link works only once. 404 if someone was faster. */
+  async consume(tx: TenantTx, invitation: InvitationRecord, now: Date): Promise<void> {
+    const consumed = await this.invitations.consume(
+      tx,
+      this.context.requireStoreId(),
+      invitation.id,
+      now,
+    );
+    if (!consumed) throw invalidLink();
   }
 
   list(tx: TenantTx): Promise<InvitationRecord[]> {
