@@ -146,13 +146,15 @@ model StoreInvitation {
   invitedById String    @map("invited_by") @db.Uuid
   tokenHash   String    @unique @map("token_hash")
   expiresAt   DateTime  @map("expires_at") @db.Timestamptz(6)
-  acceptedAt  DateTime? @map("accepted_at") @db.Timestamptz(6)
   createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
 
   store     Store @relation(fields: [storeId], references: [id], onDelete: Restrict)
   role      Role  @relation(fields: [storeId, roleId], references: [storeId, id], onDelete: Restrict)
   invitedBy User  @relation(fields: [invitedById], references: [id], onDelete: Restrict)
 
+  // Only waiting invites are kept (accepting deletes the row; history is in audit_logs), so at
+  // most one per person per store. Step 9 plan, Database changes.
+  @@unique([storeId, email])
   @@map("store_invitations")
 }
 
@@ -200,12 +202,12 @@ model PlatformMember {
 /// Phase 1b.
 model PlatformInvitation {
   id          String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  email       String
+  // Only waiting invites are kept, so at most one per person (as for store_invitations).
+  email       String    @unique
   roleId      String    @map("role_id") @db.Uuid
   invitedById String    @map("invited_by") @db.Uuid
   tokenHash   String    @unique @map("token_hash")
   expiresAt   DateTime  @map("expires_at") @db.Timestamptz(6)
-  acceptedAt  DateTime? @map("accepted_at") @db.Timestamptz(6)
   createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
 
   role      PlatformRole @relation(fields: [roleId], references: [id], onDelete: Restrict)

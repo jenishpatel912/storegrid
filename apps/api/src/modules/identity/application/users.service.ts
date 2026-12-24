@@ -9,6 +9,11 @@ import { UsersRepository } from '../infrastructure/users.repository.js';
 export class UsersService {
   constructor(private readonly users: UsersRepository) {}
 
+  /** The id of the account with this email (already normalized: trimmed, lowercase), or null. */
+  async idByEmail(email: string): Promise<string | null> {
+    return (await this.users.findIdByEmail(email))?.id ?? null;
+  }
+
   /** Email by user id, for the given ids. One query, however many ids. */
   async emailsByIds(ids: string[]): Promise<Map<string, string>> {
     if (ids.length === 0) return new Map();

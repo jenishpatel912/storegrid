@@ -148,6 +148,8 @@ Decided while building 9.2:
 | An open invite for the same email already exists → **409**; revoke it first. An **expired** one is cleaned up automatically | Unique index: one waiting invite per person per store |
 | Inviting someone who is already a member → **409** | |
 | Revoking deletes the invite (and writes an audit row) | The table holds waiting invites only |
+| Revoking also follows "at or below my level" (decided in 9.3) | Touch only what you have: a Lead cannot cancel an Owner's invite to another Owner |
+| The link is logged **after** the transaction commits, and only outside production (decided in 9.3) | A refused or rolled-back invite never puts a link in the log. In production a log line with a working secret could be read by anyone with log access, so it says only that an invite was made; real delivery is Phase 2 |
 
 ### Accepting
 

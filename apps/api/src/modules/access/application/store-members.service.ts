@@ -37,6 +37,11 @@ export class StoreMembersService {
     return member;
   }
 
+  async isMember(tx: TenantTx, userId: string): Promise<boolean> {
+    const found = await this.memberships.findInStore(tx, this.context.requireStoreId(), userId);
+    return found !== null;
+  }
+
   /** A role of this store, to give to someone. 404 if this store has no such role. */
   async findRole(tx: TenantTx, roleId: string): Promise<RoleRecord> {
     const role = await this.roles.findById(tx, roleId);

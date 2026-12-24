@@ -21,6 +21,10 @@ export class UsersRepository {
     });
   }
 
+  async findIdByEmail(email: string): Promise<{ id: string } | null> {
+    return this.prisma.user.findUnique({ where: { email }, select: { id: true } });
+  }
+
   /** Several users by id; ids that do not exist are left out. */
   async findManyByIds(ids: string[]): Promise<UserRecord[]> {
     return this.prisma.user.findMany({
