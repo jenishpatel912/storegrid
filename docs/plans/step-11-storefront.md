@@ -185,3 +185,12 @@ Step 9). Imports: `cart → catalog, stores`; `catalog → access, stores`. No c
 1. **Stock numbers for shoppers:** only "available" or "sold out", so competitors cannot read a
    store's stock. The cart still says "Only 3 available." when asked for more than is in stock.
 2. **Approved;** start with 11.1.
+
+## Decided while building
+
+**11.1**
+- **A URL name that breaks the slug rules is a 404, not a 400** (`/storefront/not a slug!`). It
+  cannot exist, so it gets the same answer as any other store or product that does not exist.
+  Store and product URL names are lowercased first: `/storefront/ACME-Shop` opens `acme-shop`.
+- A card's `available` is "the product's total stock > 0", from the list's existing summary
+  query: no extra query, and the number itself is never sent.

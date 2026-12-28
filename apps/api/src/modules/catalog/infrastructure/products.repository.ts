@@ -219,6 +219,18 @@ export class ProductsRepository {
     return new Set(rows.map((r) => r.sku));
   }
 
+  /** An active product by its URL name: what a shopper may open. Drafts and archived ones: null. */
+  async findActiveBySlug(
+    tx: TenantTx,
+    storeId: string,
+    slug: string,
+  ): Promise<ProductRecord | null> {
+    return tx.product.findFirst({
+      where: { storeId, slug, status: 'active' },
+      select: { ...PRODUCT_FIELDS, variants: { select: VARIANT_FIELDS, orderBy: { id: 'asc' } } },
+    });
+  }
+
   async findById(tx: TenantTx, storeId: string, id: string): Promise<ProductRecord | null> {
     return tx.product.findFirst({
       where: { id, storeId },
