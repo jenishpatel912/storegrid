@@ -42,7 +42,8 @@ BullMQ, Kafka, Elasticsearch.
 - TypeScript `strict`, ESM (relative imports end in `.js`).
 - Validation with Zod at every input boundary (HTTP, env vars, later messages).
 - Money as integer minor units (`priceCents`) plus a currency code. Never floats.
-- IDs: UUIDv7. Dates: `timestamptz`, UTC in the API.
+- IDs: UUIDv7, except ids that act as a key (carts: UUIDv4, not guessable; Step 11). Dates:
+  `timestamptz`, UTC in the API.
 - Files `kebab-case` with a role suffix (`products.service.ts`); classes PascalCase (`ProductsService`).
 - Comments explain *why*, not *what*.
 - Lint and format: ESLint + Prettier (set up with the app).

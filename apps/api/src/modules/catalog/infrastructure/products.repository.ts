@@ -219,6 +219,30 @@ export class ProductsRepository {
     return new Set(rows.map((r) => r.sku));
   }
 
+  /** Variants with their product's title, URL name and status, for a cart. Unknown ids are left out. */
+  async variantsWithProduct(tx: TenantTx, storeId: string, ids: string[]) {
+    if (ids.length === 0) return [];
+    return tx.productVariant.findMany({
+      where: { storeId, id: { in: ids } },
+      select: {
+        ...VARIANT_FIELDS,
+        product: { select: { title: true, slug: true, status: true } },
+      },
+    });
+  }
+
+  /** An active product by its URL name: what a shopper may open. Drafts and archived ones: null. */
+  async findActiveBySlug(
+    tx: TenantTx,
+    storeId: string,
+    slug: string,
+  ): Promise<ProductRecord | null> {
+    return tx.product.findFirst({
+      where: { storeId, slug, status: 'active' },
+      select: { ...PRODUCT_FIELDS, variants: { select: VARIANT_FIELDS, orderBy: { id: 'asc' } } },
+    });
+  }
+
   async findById(tx: TenantTx, storeId: string, id: string): Promise<ProductRecord | null> {
     return tx.product.findFirst({
       where: { id, storeId },

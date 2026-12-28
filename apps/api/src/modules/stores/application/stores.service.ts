@@ -20,6 +20,16 @@ export class StoresService {
     return store;
   }
 
+  /**
+   * The store a storefront address names (`/storefront/acme/...`). Public: anyone may ask, and
+   * a store's name, URL name and currency are shown to every shopper anyway.
+   */
+  async findBySlug(slug: string): Promise<StoreRecord> {
+    const store = await this.stores.findBySlug(slug);
+    if (!store) throw new NotFoundException('Store not found.');
+    return store;
+  }
+
   /** Several stores by id, in no particular order; ids that do not exist are left out. */
   async findMany(storeIds: string[]): Promise<StoreRecord[]> {
     if (storeIds.length === 0) return [];

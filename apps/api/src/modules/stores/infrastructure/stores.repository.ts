@@ -22,6 +22,10 @@ export class StoresRepository {
     return this.prisma.store.findUnique({ where: { id }, select: STORE_FIELDS });
   }
 
+  async findBySlug(slug: string): Promise<StoreRecord | null> {
+    return this.prisma.store.findUnique({ where: { slug }, select: STORE_FIELDS });
+  }
+
   async findManyByIds(ids: string[]): Promise<StoreRecord[]> {
     return this.prisma.store.findMany({ where: { id: { in: ids } }, select: STORE_FIELDS });
   }

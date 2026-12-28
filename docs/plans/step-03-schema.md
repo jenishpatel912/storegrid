@@ -269,7 +269,7 @@ prices and two stock counts. A simple product just has one variant, so code neve
 
 | `carts` | Type | Notes |
 |---|---|---|
-| `id` | uuid PK | The browser keeps this id in a cookie: for a guest, the cookie *is* their identity |
+| `id` | uuid PK, **UUIDv4** | The browser keeps this id in a cookie: for a guest, the cookie *is* their identity. So it must not be guessable: a random v4 (122 random bits), not our usual time-based v7 (Step 11) |
 | `store_id` | uuid FK → stores | The **shop** this cart is in, not a store member. An order belongs to one store (one merchant, one currency, one stock), so a cart does too. A shopper visiting two stores has two carts |
 | `created_at`, `updated_at` | timestamptz | Old carts can be cleaned up later |
 
