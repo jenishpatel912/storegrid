@@ -277,7 +277,8 @@ model ProductVariant {
 // ============================================================================
 
 model Cart {
-  id        String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  // UUIDv4, not v7: the id is the shopper's key to the cart, so it must not be guessable (Step 11).
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   storeId   String   @map("store_id") @db.Uuid
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)

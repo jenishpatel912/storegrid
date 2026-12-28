@@ -20,6 +20,13 @@ A SaaS platform where **merchants (tenants)** sign up, create a store, add produ
 | Platform admin | Admin console (React + Vite) | Tenants, plans, usage, feature flags, abuse control |
 | Merchant developers | Public REST API | Integrate via API keys, receive webhooks |
 
+**A Shopify-style platform, not a marketplace** (decided 2026-12-28, Step 11). Every store is its
+own shop with its own cart: a shopper buying from two stores keeps two carts and checks out twice,
+as with two brands' own websites. One order then has one seller, one currency, one stock and one
+shipment. A marketplace (one cart across stores, split into one order per store at checkout, the
+payment split between sellers) would be a later plan of its own; orders already belong to one
+store, so it would add to this design rather than replace it.
+
 ### Non-functional targets (set them early so the design has something to meet)
 
 | Target | Value |

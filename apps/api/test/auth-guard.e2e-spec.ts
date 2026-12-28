@@ -29,6 +29,8 @@ const PUBLIC_ROUTES = [
   'GET /invites/:storeId/:token',
   // The storefront (Step 11): shoppers browse without an account; only active products show.
   'GET /storefront/:storeSlug',
+  // The cart id is the shopper's key (a random UUIDv4), here and in the two POSTs below.
+  'GET /storefront/:storeSlug/carts/:cartId',
   'GET /storefront/:storeSlug/products',
   'GET /storefront/:storeSlug/products/:productSlug',
   'POST /auth/login',
@@ -37,6 +39,8 @@ const PUBLIC_ROUTES = [
   'POST /auth/refresh',
   'POST /auth/signup',
   'POST /invites/:storeId/:token/signup',
+  'POST /storefront/:storeSlug/carts',
+  'POST /storefront/:storeSlug/carts/:cartId/items',
 ];
 
 /** The labels that say who may call a locked route. Each locked route needs exactly one. */

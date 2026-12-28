@@ -219,6 +219,18 @@ export class ProductsRepository {
     return new Set(rows.map((r) => r.sku));
   }
 
+  /** Variants with their product's title, URL name and status, for a cart. Unknown ids are left out. */
+  async variantsWithProduct(tx: TenantTx, storeId: string, ids: string[]) {
+    if (ids.length === 0) return [];
+    return tx.productVariant.findMany({
+      where: { storeId, id: { in: ids } },
+      select: {
+        ...VARIANT_FIELDS,
+        product: { select: { title: true, slug: true, status: true } },
+      },
+    });
+  }
+
   /** An active product by its URL name: what a shopper may open. Drafts and archived ones: null. */
   async findActiveBySlug(
     tx: TenantTx,

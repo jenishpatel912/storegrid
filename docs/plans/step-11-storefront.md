@@ -194,3 +194,15 @@ Step 9). Imports: `cart → catalog, stores`; `catalog → access, stores`. No c
   Store and product URL names are lowercased first: `/storefront/ACME-Shop` opens `acme-shop`.
 - A card's `available` is "the product's total stock > 0", from the list's existing summary
   query: no extra query, and the number itself is never sent.
+
+**11.2**
+- **Changing a cart locks its row first** (`UPDATE carts SET updated_at = now()`, which also
+  marks it as used for the cleanup job). Two adds to one cart then run one after the other, so
+  the checks (stock, 99, 50 lines) see each other's result. Without it, ten adds at once with room
+  for four more could all pass the check. The add itself is one `INSERT … ON CONFLICT`.
+- An unknown variant, or another store's, → **404** "Product not found."; a draft, archived or
+  sold-out one → **409** "This product is not available."
+- `quantity` defaults to 1. A cart line has no "added at", so lines are sorted by product title,
+  then variant title.
+- `POST …/items` answers **200** (the cart existed); creating a cart answers **201**.
+- The line status and total are a small pure function, `cart/domain/cart-line.ts`, with a unit test.
