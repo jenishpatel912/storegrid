@@ -1,6 +1,6 @@
 # Step 11: Storefront (browse a store, cart)
 
-**Status:** approved (2026-12-26). Technical choices made by Claude at the user's request
+**Status:** built (11.1 to 11.3, 2026-12-28), waiting for review. Approved 2026-12-26. Technical choices made by Claude at the user's request
 (scalable, robust, production grade); the product answer is at the end.
 
 **What this builds:** the shopper side (R9, R10). Anyone, without signing in, opens a store by its
@@ -206,3 +206,12 @@ Step 9). Imports: `cart → catalog, stores`; `catalog → access, stores`. No c
   then variant title.
 - `POST …/items` answers **200** (the cart existed); creating a cart answers **201**.
 - The line status and total are a small pure function, `cart/domain/cart-line.ts`, with a unit test.
+
+**11.3**
+- **Setting a quantity checks "no more than in stock now"**, nothing else. Lowering is how a
+  shopper fixes a `not_enough_stock` line, so it is allowed whenever the new number fits.
+- A line whose product became **unavailable can only be removed**: changing it → 409.
+- Quantity 0 → 400 (remove the line instead). A variant that is not in the cart → 404
+  "This item is not in the cart."; an unknown cart → 404 "Cart not found."
+- Both lock the cart first, like adding. Removing answers **200** with the cart, not 204.
+- **Removing the last line leaves an empty cart**, which keeps its id and can be filled again.

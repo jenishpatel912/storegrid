@@ -1,8 +1,25 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, Param, Post } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Param,
+  Patch,
+  Post,
+} from '@nestjs/common';
 import { Public } from '../../../common/public.decorator.js';
 import { storefrontSlugSchema } from '../../stores/api/storefront.schemas.js';
 import { CartsService } from '../application/carts.service.js';
-import { type AddToCartInput, addToCartSchema, cartIdSchema } from './cart.schemas.js';
+import {
+  type AddToCartInput,
+  addToCartSchema,
+  cartIdSchema,
+  cartVariantIdSchema,
+  type SetQuantityInput,
+  setQuantitySchema,
+} from './cart.schemas.js';
 
 /**
  * The shopper's cart. Public: no sign-in. The website keeps the cart id (a cookie) and sends it
@@ -41,5 +58,27 @@ export class CartsController {
     @Body({ schema: addToCartSchema }) body: AddToCartInput,
   ) {
     return this.carts.add(storeSlug, cartId, body);
+  }
+
+  @Patch(':cartId/items/:variantId')
+  @Public()
+  setQuantity(
+    @Param('storeSlug', { schema: storefrontSlugSchema }) storeSlug: string,
+    @Param('cartId', { schema: cartIdSchema }) cartId: string,
+    @Param('variantId', { schema: cartVariantIdSchema }) variantId: string,
+    @Body({ schema: setQuantitySchema }) body: SetQuantityInput,
+  ) {
+    return this.carts.setQuantity(storeSlug, cartId, variantId, body.quantity);
+  }
+
+  /** 200 with the cart, not 204: the page redraws the cart from the answer. */
+  @Delete(':cartId/items/:variantId')
+  @Public()
+  remove(
+    @Param('storeSlug', { schema: storefrontSlugSchema }) storeSlug: string,
+    @Param('cartId', { schema: cartIdSchema }) cartId: string,
+    @Param('variantId', { schema: cartVariantIdSchema }) variantId: string,
+  ) {
+    return this.carts.remove(storeSlug, cartId, variantId);
   }
 }

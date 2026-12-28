@@ -70,6 +70,43 @@ export class CartsService {
   }
 
   /**
+   * The quantity box: sets the number (setting the same number twice changes nothing). Lowering
+   * is how a shopper fixes a "not enough stock" line, so the check is simply "no more than in
+   * stock now"; a line that became unavailable can only be removed.
+   */
+  setQuantity(
+    storeSlug: string,
+    cartId: string,
+    variantId: string,
+    quantity: number,
+  ): Promise<CartView> {
+    return this.inStore(storeSlug, async (tx, store) => {
+      if (!(await this.carts.lock(tx, store.id, cartId))) throw cartNotFound();
+      const variant = (await this.catalog.variants(tx, store.id, [variantId])).get(variantId);
+      const inCart = (await this.carts.lines(tx, store.id, cartId)).some(
+        (l) => l.variantId === variantId,
+      );
+      if (!variant || !inCart) throw itemNotInCart();
+      if (!variant.buyable) throw new ConflictException('This product is not available.');
+      if (quantity > variant.stockQuantity) {
+        throw new ConflictException(`Only ${variant.stockQuantity} available.`);
+      }
+      await this.carts.setQuantity(tx, { storeId: store.id, cartId, variantId, quantity });
+      return this.view(tx, store, cartId);
+    });
+  }
+
+  /** Removing the last line leaves an empty cart: the website keeps using the same id. */
+  remove(storeSlug: string, cartId: string, variantId: string): Promise<CartView> {
+    return this.inStore(storeSlug, async (tx, store) => {
+      if (!(await this.carts.lock(tx, store.id, cartId))) throw cartNotFound();
+      const removed = await this.carts.remove(tx, { storeId: store.id, cartId, variantId });
+      if (removed === 0) throw itemNotInCart();
+      return this.view(tx, store, cartId);
+    });
+  }
+
+  /**
    * The checks, then one INSERT … ON CONFLICT. The cart row is locked (or brand new), so the
    * lines read here stay true until we commit. The stock check is only friendly: stock can sell
    * out after this, so checkout (Step 12) checks again, for real.
@@ -142,6 +179,10 @@ export class CartsService {
     this.context.setStore(store.id);
     return this.tenantDb.run((tx) => fn(tx, store));
   }
+}
+
+function itemNotInCart(): NotFoundException {
+  return new NotFoundException('This item is not in the cart.');
 }
 
 function cartNotFound(): NotFoundException {

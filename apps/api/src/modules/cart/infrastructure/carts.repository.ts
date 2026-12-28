@@ -41,6 +41,25 @@ export class CartsRepository {
     });
   }
 
+  /** The number of lines changed: 0 when this variant is not in the cart. */
+  async setQuantity(
+    tx: TenantTx,
+    line: CartLine & { storeId: string; cartId: string },
+  ): Promise<number> {
+    const { storeId, cartId, variantId, quantity } = line;
+    return (
+      await tx.cartItem.updateMany({ where: { storeId, cartId, variantId }, data: { quantity } })
+    ).count;
+  }
+
+  /** The number of lines removed: 0 when this variant is not in the cart. */
+  async remove(
+    tx: TenantTx,
+    line: { storeId: string; cartId: string; variantId: string },
+  ): Promise<number> {
+    return (await tx.cartItem.deleteMany({ where: line })).count;
+  }
+
   /**
    * Adds `quantity` in one statement: a new line, or `quantity + n` if the variant is already in
    * the cart (the primary key is (cart_id, variant_id)). Written as SQL so it is visible that it
