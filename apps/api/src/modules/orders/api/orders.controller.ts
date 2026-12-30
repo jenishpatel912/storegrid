@@ -1,8 +1,10 @@
-import { Controller, Get, Param, Query } from '@nestjs/common';
+import { Body, Controller, Get, Param, Patch, Query } from '@nestjs/common';
 import { RequirePermission } from '../../access/api/store-access.decorators.js';
 import { OrdersService } from '../application/orders.service.js';
 import type { OrderRecord, OrderSummary } from '../infrastructure/orders.repository.js';
 import {
+  type ChangeStatusInput,
+  changeStatusSchema,
   inFieldOrder,
   type ListOrdersQuery,
   listOrdersQuerySchema,
@@ -25,6 +27,16 @@ export class OrdersController {
   @RequirePermission('orders:read')
   async get(@Param('orderId', { schema: orderIdSchema }) orderId: string) {
     return toView(await this.orders.get(orderId));
+  }
+
+  /** 200 with the order, also when it already had that status (nothing changes then). */
+  @Patch(':orderId')
+  @RequirePermission('orders:write')
+  async changeStatus(
+    @Param('orderId', { schema: orderIdSchema }) orderId: string,
+    @Body({ schema: changeStatusSchema }) body: ChangeStatusInput,
+  ) {
+    return toView(await this.orders.changeStatus(orderId, body.status));
   }
 }
 

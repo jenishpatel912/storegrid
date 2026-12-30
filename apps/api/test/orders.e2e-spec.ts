@@ -7,6 +7,7 @@ import type { App } from 'supertest/types.js';
 import { AppModule } from '../src/app.module.js';
 import { setUpApp } from '../src/app.setup.js';
 import type { FieldError } from '../src/common/field-errors.exception.js';
+import { OrderStockService } from '../src/modules/catalog/application/order-stock.service.js';
 import type { ProblemDetails } from '../src/common/problem-details.filter.js';
 import { StoreContext } from '../src/platform/database/store-context.js';
 import { TenantDb, type TenantTx } from '../src/platform/database/tenant-db.js';
@@ -422,6 +423,260 @@ describe('orders: merchants see them (R12)', () => {
     it('an order id that is not a UUID', async () => {
       const res = await as(ana).get(orders(acme, '/1001')).expect(400);
       expect(errorsOf(res)).toEqual([expect.objectContaining({ in: 'param', field: 'orderId' })]);
+    });
+  });
+
+  describe('PATCH /stores/{storeId}/orders/{orderId}: change status (R13)', () => {
+    let mug: Product;
+    let cap: Product;
+    const v = (p: Product) => p.variants[0]?.id ?? '';
+
+    const setStatus = (orderId: string, status: string, who: Person = ana) =>
+      as(who).patch(orders(acme, `/${orderId}`), { status });
+    const stockOf = (variantId: string) =>
+      inStore(
+        acme,
+        async (tx) =>
+          (await tx.productVariant.findUniqueOrThrow({ where: { id: variantId } })).stockQuantity,
+      );
+    const statusOf = (orderId: string) =>
+      inStore(
+        acme,
+        async (tx) => (await tx.order.findUniqueOrThrow({ where: { id: orderId } })).status,
+      );
+    /** A real order of 2 mugs and 1 cap; its id. */
+    const order = async () =>
+      idOf(
+        (
+          await buy([
+            { variantId: v(mug), quantity: 2 },
+            { variantId: v(cap), quantity: 1 },
+          ])
+        ).orderNumber,
+      );
+
+    beforeAll(async () => {
+      const make = async (title: string, sku: string) =>
+        (
+          await as(ana)
+            .post(`/stores/${acme}/products`, {
+              title,
+              status: 'active',
+              variants: [{ title: 'Default', sku, priceCents: 1000, stockQuantity: 1000 }],
+            })
+            .expect(201)
+        ).body as Product;
+      mug = await make('Status Mug', 'S-MUG');
+      cap = await make('Status Cap', 'S-CAP');
+    });
+    afterAll(() => clearOrders(acme));
+
+    it('paid → shipped → delivered: 200 with the order; updatedAt moves; stock stays taken', async () => {
+      const id = await order();
+      const before = await stockOf(v(mug));
+      const paid = (
+        await as(ana)
+          .get(orders(acme, `/${id}`))
+          .expect(200)
+      ).body as {
+        updatedAt: string;
+      };
+
+      const shipped = await setStatus(id, 'shipped').expect(200);
+      expect(shipped.body).toMatchObject({ id, status: 'shipped' });
+      const shippedAt = (shipped.body as { updatedAt: string }).updatedAt;
+      expect(Date.parse(shippedAt)).toBeGreaterThan(Date.parse(paid.updatedAt));
+
+      const delivered = await setStatus(id, 'delivered').expect(200);
+      expect(delivered.body).toMatchObject({ id, status: 'delivered' });
+      expect(await stockOf(v(mug))).toBe(before);
+    });
+
+    it('refused moves → 409 with the reason, and nothing changes', async () => {
+      const paid = await order();
+      const res = await setStatus(paid, 'delivered').expect(409);
+      expect(detail(res)).toBe('A paid order cannot become delivered.');
+
+      const shipped = await order();
+      await setStatus(shipped, 'shipped').expect(200);
+      const mugs = await stockOf(v(mug));
+      expect(detail(await setStatus(shipped, 'cancelled').expect(409))).toBe(
+        'A shipped order cannot become cancelled.',
+      );
+      expect(detail(await setStatus(shipped, 'paid').expect(409))).toBe(
+        'A shipped order cannot become paid.',
+      );
+      expect(await statusOf(shipped)).toBe('shipped');
+      expect(await stockOf(v(mug))).toBe(mugs);
+
+      await setStatus(shipped, 'delivered').expect(200);
+      expect(detail(await setStatus(shipped, 'paid').expect(409))).toBe(
+        'A delivered order cannot become paid.',
+      );
+
+      const cancelled = await order();
+      await setStatus(cancelled, 'cancelled').expect(200);
+      expect(detail(await setStatus(cancelled, 'shipped').expect(409))).toBe(
+        'A cancelled order cannot become shipped.',
+      );
+    });
+
+    it('the status it already has → 200, nothing changes (not even updatedAt)', async () => {
+      const id = await order();
+      const first = (await setStatus(id, 'shipped').expect(200)).body as { updatedAt: string };
+      const again = (await setStatus(id, 'shipped').expect(200)).body as { updatedAt: string };
+      expect(again).toEqual(first);
+    });
+
+    it('cancel puts every line back; cancelling again puts nothing back', async () => {
+      const [mugs, caps] = [await stockOf(v(mug)), await stockOf(v(cap))];
+      const id = await order();
+      expect([await stockOf(v(mug)), await stockOf(v(cap))]).toEqual([mugs - 2, caps - 1]);
+
+      const res = await setStatus(id, 'cancelled').expect(200);
+      expect(res.body).toMatchObject({ id, status: 'cancelled' });
+      expect([await stockOf(v(mug)), await stockOf(v(cap))]).toEqual([mugs, caps]);
+
+      await setStatus(id, 'cancelled').expect(200);
+      expect([await stockOf(v(mug)), await stockOf(v(cap))]).toEqual([mugs, caps]);
+    });
+
+    it('cancel puts stock back even above the 1,000,000 cap, and for an archived product', async () => {
+      const id = await order();
+      await inStore(acme, async (tx) => {
+        await tx.productVariant.update({
+          where: { id: v(mug) },
+          data: { stockQuantity: 1_000_000 },
+        });
+        await tx.product.update({ where: { id: cap.id }, data: { status: 'archived' } });
+      });
+      const caps = await stockOf(v(cap));
+      await setStatus(id, 'cancelled').expect(200);
+      expect(await stockOf(v(mug))).toBe(1_000_002);
+      expect(await stockOf(v(cap))).toBe(caps + 1);
+      await inStore(acme, async (tx) => {
+        await tx.productVariant.update({ where: { id: v(mug) }, data: { stockQuantity: 1000 } });
+        await tx.product.update({ where: { id: cap.id }, data: { status: 'active' } });
+      });
+    });
+
+    it('race: 5 cancels at once → all 200, the stock comes back exactly once', async () => {
+      for (let round = 0; round < 5; round++) {
+        const id = await order();
+        const mugs = await stockOf(v(mug));
+        const answers = await Promise.all(
+          Array.from({ length: 5 }, () => setStatus(id, 'cancelled')),
+        );
+        expect(answers.map((a) => a.status)).toEqual([200, 200, 200, 200, 200]);
+        expect(await stockOf(v(mug))).toBe(mugs + 2);
+      }
+    });
+
+    it('race: ship and cancel at once → exactly one wins, the other gets 409', async () => {
+      for (let round = 0; round < 10; round++) {
+        const id = await order();
+        const mugs = await stockOf(v(mug));
+        const [ship, cancel] = await Promise.all([
+          setStatus(id, 'shipped'),
+          setStatus(id, 'cancelled'),
+        ]);
+        expect([ship.status, cancel.status].sort()).toEqual([200, 409]);
+        const winner = ship.status === 200 ? 'shipped' : 'cancelled';
+        expect(await statusOf(id)).toBe(winner);
+        expect(await stockOf(v(mug))).toBe(winner === 'cancelled' ? mugs + 2 : mugs);
+      }
+    });
+
+    it('race: cancels and checkouts of the same variants at once → no deadlock, no lost stock', async () => {
+      const ids = await Promise.all([order(), order(), order()]);
+      const [mugs, caps] = [await stockOf(v(mug)), await stockOf(v(cap))];
+      // Each new order takes cap before mug in its cart; the cancels give mug and cap back.
+      const answers = await Promise.all([
+        ...ids.map((id) => setStatus(id, 'cancelled')),
+        ...ids.map(() =>
+          buy([
+            { variantId: v(cap), quantity: 1 },
+            { variantId: v(mug), quantity: 2 },
+          ]),
+        ),
+      ]);
+      expect(answers).toHaveLength(6);
+      // 3 cancelled (+3 sets back), 3 new (−3 sets): the same stock as before.
+      expect([await stockOf(v(mug)), await stockOf(v(cap))]).toEqual([mugs, caps]);
+    });
+
+    it('putBack locks rows in id order: two opposite cancels cannot deadlock', async () => {
+      // A third transaction holds "low", so both cancels start waiting. Without sorting, the one
+      // listed high → low takes "high" first; once "low" is released, the other takes "low" and
+      // waits for "high": each holds what the other needs (Postgres reports a deadlock). Sorted,
+      // both wait for "low" while holding nothing, and one simply goes after the other.
+      const [low, high] = [v(mug), v(cap)].sort();
+      const putBack = (lines: { variantId: string; quantity: number }[]) =>
+        inStore(acme, (tx) => app.get(OrderStockService).putBack(tx, acme, lines));
+      const [lows, highs] = [await stockOf(low ?? ''), await stockOf(high ?? '')];
+
+      let release = () => {};
+      const held = new Promise<void>((resolve) => (release = resolve));
+      let locked = () => {};
+      const isLocked = new Promise<void>((resolve) => (locked = resolve));
+      const blocker = inStore(acme, async (tx) => {
+        await tx.$executeRaw`UPDATE product_variants SET updated_at = now() WHERE id = ${low}::uuid`;
+        locked();
+        await held;
+      });
+      await isLocked;
+      const both = Promise.all([
+        putBack([
+          { variantId: low ?? '', quantity: 1 },
+          { variantId: high ?? '', quantity: 1 },
+        ]),
+        putBack([
+          { variantId: high ?? '', quantity: 1 },
+          { variantId: low ?? '', quantity: 1 },
+        ]),
+      ]);
+      await new Promise((resolve) => setTimeout(resolve, 300)); // both are now waiting
+      release();
+      await blocker;
+      await both;
+      expect([await stockOf(low ?? ''), await stockOf(high ?? '')]).toEqual([lows + 2, highs + 2]);
+    });
+
+    it('orders:write is needed: read-only members 403, another store 403, no sign-in 401', async () => {
+      const id = await order();
+      await setStatus(id, 'shipped', olga).expect(403);
+      await setStatus(id, 'shipped', rita).expect(403);
+      await setStatus(id, 'shipped', bob).expect(403);
+      await http()
+        .patch(orders(acme, `/${id}`))
+        .send({ status: 'shipped' })
+        .expect(401);
+      expect(await statusOf(id)).toBe('paid');
+      await setStatus(id, 'shipped', sam).expect(200);
+    });
+
+    it("an unknown order or another store's → 404; nothing changes", async () => {
+      const id = await order();
+      expect(detail(await setStatus(NOBODY, 'shipped').expect(404))).toBe('Order not found.');
+      const other = await as(bob)
+        .patch(orders(bolt, `/${id}`), { status: 'cancelled' })
+        .expect(404);
+      expect(detail(other)).toBe('Order not found.');
+      expect(await statusOf(id)).toBe('paid');
+    });
+
+    it('bad bodies → 400', async () => {
+      const id = await order();
+      const bad = await setStatus(id, 'lost').expect(400);
+      expect(errorsOf(bad)).toEqual([expect.objectContaining({ in: 'body', field: 'status' })]);
+      await as(ana)
+        .patch(orders(acme, `/${id}`), {})
+        .expect(400);
+      await as(ana)
+        .patch(orders(acme, `/${id}`), { status: 'shipped', note: 'x' })
+        .expect(400);
+      await setStatus('1001', 'shipped').expect(400);
+      expect(await statusOf(id)).toBe('paid');
     });
   });
 });

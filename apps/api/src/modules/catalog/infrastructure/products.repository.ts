@@ -221,6 +221,22 @@ export class ProductsRepository {
     return changed === 1;
   }
 
+  /**
+   * Adds stock back (a cancelled order, Step 12), whatever the product's status, and with no
+   * upper cap: the units were on the shelf before the sale. False if no such variant.
+   */
+  async putBackStock(
+    tx: TenantTx,
+    where: { storeId: string; id: string },
+    quantity: number,
+  ): Promise<boolean> {
+    const changed = await tx.$executeRaw`
+      UPDATE product_variants
+      SET stock_quantity = stock_quantity + ${quantity}, updated_at = now()
+      WHERE id = ${where.id}::uuid AND store_id = ${where.storeId}::uuid`;
+    return changed === 1;
+  }
+
   async stockOf(tx: TenantTx, where: VariantKey): Promise<number | null> {
     const row = await tx.productVariant.findFirst({ where, select: { stockQuantity: true } });
     return row?.stockQuantity ?? null;

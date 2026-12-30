@@ -1,6 +1,6 @@
 # Step 12: Checkout and orders
 
-**Status:** approved (2026-12-29); 12.1 and 12.2 built, 12.3 to do. Technical choices made by Claude at the user's
+**Status:** approved (2026-12-29); 12.1, 12.2 and 12.3 built. Technical choices made by Claude at the user's
 request (scalable, robust, production grade); one product question at the end.
 
 **What this builds:** the last Phase 1 stories. A shopper turns a cart into an order (R11). A merchant
@@ -298,3 +298,17 @@ cycles.
 - Paging uses the existing `(store_id, id)` unique index, read backwards. With `?status=` Postgres
   skips the rows of other statuses while it reads. That is fine for Phase 1. If one store ever has
   millions of orders and the filter gets slow, an index on `(store_id, status, id)` is the fix.
+
+**12.3**
+- **A change that loses the race reads the order again and is judged against the new status**, not
+  answered 409 straight away. Two "Ship" clicks at once: both get 200 (the second finds it already
+  shipped). Ship and cancel at once: the loser gets the 409 for the real situation ("A shipped order
+  cannot become cancelled."). This loop always ends, because statuses only move forward.
+- The same status answers 200 with the order **unchanged**, `updatedAt` included: no write happens.
+- `putBack` locks variant rows in **id order**, as `take` does, so a cancel and a checkout of the same
+  products cannot deadlock. A cancel locks the order row first, then the variants. Checkout never
+  locks an existing order, so the two cannot wait for each other in a circle. Tested deterministically,
+  as in 12.1.
+- Stock comes back **whatever the product's status** (an archived product gets its units back too)
+  and with no cap. A variant that was ordered cannot be deleted (foreign key), so a missing one
+  is a bug (500), not a client error.

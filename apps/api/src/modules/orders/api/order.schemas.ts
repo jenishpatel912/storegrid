@@ -45,9 +45,12 @@ export const listOrdersQuerySchema = z.strictObject({
   status: z.enum(ORDER_STATUSES).optional(),
 });
 
+export const changeStatusSchema = z.strictObject({ status: z.enum(ORDER_STATUSES) });
+
 export type CheckoutInput = z.infer<typeof checkoutSchema>;
 export type ShippingAddress = z.infer<typeof shippingAddressSchema>;
 export type ListOrdersQuery = z.infer<typeof listOrdersQuerySchema>;
+export type ChangeStatusInput = z.infer<typeof changeStatusSchema>;
 
 /**
  * The address with its fields always in this order. Postgres's jsonb keeps keys in its own order, so

@@ -102,6 +102,23 @@ export class OrdersRepository {
     return row && toRecord(row);
   }
 
+  /**
+   * Compare-and-set: moves the order to `to` only if it is still `from`. True if this call made the
+   * move. The UPDATE locks the row, so a second change at the same moment waits, then finds the
+   * status changed and moves nothing (false).
+   */
+  async setStatus(
+    tx: TenantTx,
+    where: { storeId: string; id: string },
+    move: { from: OrderStatus; to: OrderStatus },
+  ): Promise<boolean> {
+    const { count } = await tx.order.updateMany({
+      where: { ...where, status: move.from },
+      data: { status: move.to },
+    });
+    return count === 1;
+  }
+
   /** Newest first. Ids are UUIDv7, so id order is time order, and the id is a stable cursor. */
   async listPage(
     tx: TenantTx,

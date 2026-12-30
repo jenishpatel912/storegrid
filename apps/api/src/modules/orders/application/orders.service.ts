@@ -1,7 +1,9 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import type { OrderStatus } from '../../../generated/prisma/enums.js';
 import { StoreContext } from '../../../platform/database/store-context.js';
-import { TenantDb } from '../../../platform/database/tenant-db.js';
+import { TenantDb, type TenantTx } from '../../../platform/database/tenant-db.js';
+import { OrderStockService } from '../../catalog/application/order-stock.service.js';
+import { checkStatusMove, refusedMoveMessage } from '../domain/order-status.js';
 import {
   type OrderRecord,
   OrdersRepository,
@@ -26,6 +28,7 @@ export class OrdersService {
     private readonly context: StoreContext,
     private readonly tenantDb: TenantDb,
     private readonly orders: OrdersRepository,
+    private readonly stock: OrderStockService,
   ) {}
 
   list(query: { after?: string; status?: OrderStatus }): Promise<OrderPage> {
@@ -39,9 +42,38 @@ export class OrdersService {
     });
   }
 
-  async get(orderId: string): Promise<OrderRecord> {
+  get(orderId: string): Promise<OrderRecord> {
     const storeId = this.context.requireStoreId();
-    const order = await this.tenantDb.run((tx) => this.orders.findById(tx, storeId, orderId));
+    return this.tenantDb.run((tx) => this.mustFind(tx, storeId, orderId));
+  }
+
+  /**
+   * Ship, deliver or cancel (R13). The move is a compare-and-set on the status: of two changes at
+   * the same moment, exactly one makes its move; the other reads the order again and is judged
+   * against the new status (the same status → 200, a refused move → 409). A cancel puts the stock
+   * back in the same transaction, and only the call that won the compare-and-set gets there, so
+   * the stock comes back exactly once.
+   */
+  changeStatus(orderId: string, to: OrderStatus): Promise<OrderRecord> {
+    const storeId = this.context.requireStoreId();
+    const where = { storeId, id: orderId };
+    return this.tenantDb.run(async (tx) => {
+      // Statuses only move forward, so losing a race can happen at most once per step.
+      for (;;) {
+        const order = await this.mustFind(tx, storeId, orderId);
+        const move = checkStatusMove(order.status, to);
+        if (move === 'same') return order;
+        if (move === 'refused') throw new ConflictException(refusedMoveMessage(order.status, to));
+
+        if (!(await this.orders.setStatus(tx, where, { from: order.status, to }))) continue;
+        if (to === 'cancelled') await this.stock.putBack(tx, storeId, order.items);
+        return this.mustFind(tx, storeId, orderId);
+      }
+    });
+  }
+
+  private async mustFind(tx: TenantTx, storeId: string, orderId: string): Promise<OrderRecord> {
+    const order = await this.orders.findById(tx, storeId, orderId);
     // Another store's order looks exactly like one that does not exist.
     if (!order) throw new NotFoundException('Order not found.');
     return order;

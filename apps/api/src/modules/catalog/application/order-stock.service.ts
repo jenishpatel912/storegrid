@@ -7,6 +7,10 @@ export interface StockLine {
   quantity: number;
 }
 
+/** Every stock change for orders locks rows in this one order (see `take`). */
+const inLockOrder = (lines: StockLine[]) =>
+  [...lines].sort((a, b) => (a.variantId < b.variantId ? -1 : 1));
+
 /**
  * Stock, as orders see it (exported). A building block: it runs in the caller's transaction, so
  * if any later step of checkout fails, the stock taken here comes back by rollback.
@@ -25,8 +29,7 @@ export class OrderStockService {
    * of each holding one row and waiting forever for the other (a deadlock).
    */
   async take(tx: TenantTx, storeId: string, lines: StockLine[]): Promise<string | null> {
-    const inLockOrder = [...lines].sort((a, b) => (a.variantId < b.variantId ? -1 : 1));
-    for (const line of inLockOrder) {
+    for (const line of inLockOrder(lines)) {
       const taken = await this.products.takeStock(
         tx,
         { storeId, id: line.variantId },
@@ -35,5 +38,21 @@ export class OrderStockService {
       if (!taken) return line.variantId;
     }
     return null;
+  }
+
+  /**
+   * Gives a cancelled order's stock back, in the same lock order as `take`, so a cancel and a
+   * checkout of the same variants never deadlock. An ordered variant cannot be deleted (the
+   * foreign key refuses), so a missing one is a bug, not a client error.
+   */
+  async putBack(tx: TenantTx, storeId: string, lines: StockLine[]): Promise<void> {
+    for (const line of inLockOrder(lines)) {
+      const done = await this.products.putBackStock(
+        tx,
+        { storeId, id: line.variantId },
+        line.quantity,
+      );
+      if (!done) throw new Error(`Variant ${line.variantId} of an order is missing`);
+    }
   }
 }
