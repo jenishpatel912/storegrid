@@ -1,6 +1,6 @@
 # Step 13: Platform staff (platform roles and invitations)
 
-**Status:** approved (2026-12-30); 13.1 to 13.4 to do. Technical choices made by Claude at the user's
+**Status:** approved (2026-12-30); 13.1 built, 13.2 to 13.4 to do. Technical choices made by Claude at the user's
 request (scalable, robust, production grade); the product answer is at the end.
 
 **What this builds:** R16, the last Phase 1 story ("Phase 1b"). A Super Admin creates platform
@@ -170,3 +170,14 @@ apart for the same reason).
    touch another, and only a command on the server can. That is safer against one rogue Super Admin,
    but then removing one always needs someone with server access.
 2. Is the plan **approved**? If so, I start with 13.1 (platform roles).
+
+## Decided while building
+
+**13.1**
+- The role list says `memberCount` (how many staff hold the role), the same name as the store's
+  role list, so one role editor in the frontend can serve both.
+- Platform use cases run in `TenantDb.runOnPlatform` (no store, no user set in the database), as the
+  admin store list does since Step 8. Store tables show nothing there, so a bug cannot reach them.
+- **The test database reset now puts platform roles back as the migration made them** (only Super
+  Admin, with every platform permission). It keeps `platform_roles`, because the migration fills it.
+  A mutation check that let the Super Admin role be renamed left it renamed for every later run.

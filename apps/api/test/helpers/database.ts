@@ -1,6 +1,7 @@
 import { Client } from 'pg';
 
-// Rows created by migrations (the permission catalog, Super Admin role) are kept.
+// Rows created by migrations (the permission catalog, Super Admin role) are kept. Platform roles
+// are then put back as the migration made them (below).
 const KEEP = new Set([
   '_prisma_migrations',
   'permissions',
@@ -27,6 +28,15 @@ export async function resetTestDatabase(): Promise<void> {
     );
     const tables = rows.map((r) => r.tablename).filter((t) => !KEEP.has(t));
     await client.query(`TRUNCATE ${tables.map((t) => `"${t}"`).join(', ')} CASCADE`);
+    // Platform roles back to what the migration made: only Super Admin, with every platform
+    // permission. A test (or a mutation check) that changed or added roles leaves no trace.
+    await client.query(`DELETE FROM platform_roles WHERE NOT is_system`); // their permissions too (CASCADE)
+    await client.query(`UPDATE platform_roles SET name = 'Super Admin' WHERE is_system`);
+    await client.query(`
+      INSERT INTO platform_role_permissions (role_id, permission_key)
+      SELECT r.id, p.key FROM platform_roles r CROSS JOIN permissions p
+      WHERE r.is_system AND p.scope = 'platform'
+      ON CONFLICT DO NOTHING`);
   } finally {
     await client.end();
   }

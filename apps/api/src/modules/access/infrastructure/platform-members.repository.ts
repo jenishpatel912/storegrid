@@ -25,6 +25,16 @@ export class PlatformMembersRepository {
     return found !== null;
   }
 
+  /** The permissions of the user's platform role; empty if they are not platform staff. */
+  async permissionsOf(tx: TenantTx, userId: string): Promise<PlatformPermission[]> {
+    const rows = await tx.platformRolePermission.findMany({
+      where: { role: { members: { some: { userId } } } },
+      select: { permissionKey: true },
+    });
+    // The keys come from the permissions table, which a test keeps equal to PLATFORM_PERMISSIONS.
+    return rows.map((r) => r.permissionKey as PlatformPermission);
+  }
+
   /** Is anyone a Super Admin (the one system role, `is_system`)? Pass `tx` inside a transaction. */
   async superAdminExists(db: TenantTx | PrismaClient = this.prisma): Promise<boolean> {
     return (await db.platformMember.count({ where: { role: { isSystem: true } } })) > 0;

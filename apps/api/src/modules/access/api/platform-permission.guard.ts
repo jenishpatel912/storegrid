@@ -10,7 +10,7 @@ import { PlatformAccessService } from '../application/platform-access.service.js
 import { PLATFORM_ACCESS, type PlatformAccessRule } from './platform-access.rule.js';
 
 /**
- * Runs on routes marked @RequirePlatformPermission, after the global AuthGuard. Checked live on
+ * Runs on routes marked @RequirePlatformPermission / @RequirePlatformStaff, after the global AuthGuard. Checked live on
  * every request, like store permissions: removing someone's platform role works at once.
  */
 @Injectable()
@@ -29,8 +29,14 @@ export class PlatformPermissionGuard implements CanActivate {
     if (!rule) throw new Error('PlatformPermissionGuard needs @RequirePlatformPermission');
 
     const userId = this.context.userId;
-    if (userId && (await this.platformAccess.hasPermission(userId, rule.permission))) return true;
+    if (userId && (await this.allows(userId, rule))) return true;
     // The same words as the store guard: a caller learns nothing about why.
     throw new ForbiddenException('You do not have access to this.');
+  }
+
+  private allows(userId: string, rule: PlatformAccessRule): Promise<boolean> {
+    return rule.permission === null
+      ? this.platformAccess.isPlatformStaff(userId)
+      : this.platformAccess.hasPermission(userId, rule.permission);
   }
 }

@@ -9,6 +9,7 @@ import { CatalogModule } from './modules/catalog/catalog.module.js';
 import { HealthModule } from './modules/health/health.module.js';
 import { IdentityModule } from './modules/identity/identity.module.js';
 import { OrdersModule } from './modules/orders/orders.module.js';
+import { PlatformTeamModule } from './modules/platform-team/platform-team.module.js';
 import { TeamModule } from './modules/team/team.module.js';
 
 @Module({
@@ -19,6 +20,7 @@ import { TeamModule } from './modules/team/team.module.js';
     HealthModule,
     IdentityModule,
     TeamModule,
+    PlatformTeamModule,
     CatalogModule,
     CartModule,
     OrdersModule,
