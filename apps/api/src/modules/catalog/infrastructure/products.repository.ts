@@ -201,6 +201,26 @@ export class ProductsRepository {
     return count === 0 ? null : this.stockOf(tx, where);
   }
 
+  /**
+   * Checkout takes stock: "only if there is enough, and the product is still active", checked by
+   * the database as it writes the row. False if it was not taken. The UPDATE locks the variant row
+   * until commit, so a second checkout of the same variant waits here, then sees what is left.
+   */
+  async takeStock(
+    tx: TenantTx,
+    where: { storeId: string; id: string },
+    quantity: number,
+  ): Promise<boolean> {
+    const changed = await tx.$executeRaw`
+      UPDATE product_variants v
+      SET stock_quantity = v.stock_quantity - ${quantity}, updated_at = now()
+      FROM products p
+      WHERE v.id = ${where.id}::uuid AND v.store_id = ${where.storeId}::uuid
+        AND p.id = v.product_id AND p.store_id = v.store_id AND p.status = 'active'
+        AND v.stock_quantity >= ${quantity}`;
+    return changed === 1;
+  }
+
   async stockOf(tx: TenantTx, where: VariantKey): Promise<number | null> {
     const row = await tx.productVariant.findFirst({ where, select: { stockQuantity: true } });
     return row?.stockQuantity ?? null;

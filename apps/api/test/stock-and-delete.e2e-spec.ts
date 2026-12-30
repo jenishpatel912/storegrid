@@ -106,6 +106,7 @@ describe('stock and deleting products', () => {
           currency: 'USD',
           totalCents: 1000,
           idempotencyKey: `key-${orderCounter}`,
+          cartId: NOBODY,
         },
       });
       await tx.orderItem.create({

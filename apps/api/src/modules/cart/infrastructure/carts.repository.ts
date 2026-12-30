@@ -52,6 +52,11 @@ export class CartsRepository {
     ).count;
   }
 
+  /** The whole cart; its lines go with it (CASCADE). */
+  async delete(tx: TenantTx, storeId: string, cartId: string): Promise<void> {
+    await tx.cart.deleteMany({ where: { id: cartId, storeId } });
+  }
+
   /** The number of lines removed: 0 when this variant is not in the cart. */
   async remove(
     tx: TenantTx,

@@ -1,6 +1,6 @@
 # Step 12: Checkout and orders
 
-**Status:** approved (2026-12-29), not built yet. Technical choices made by Claude at the user's
+**Status:** approved (2026-12-29); 12.1 built, 12.2 and 12.3 to do. Technical choices made by Claude at the user's
 request (scalable, robust, production grade); one product question at the end.
 
 **What this builds:** the last Phase 1 stories. A shopper turns a cart into an order (R11). A merchant
@@ -259,3 +259,32 @@ cycles.
    would be wrong. Getting it back is a return, which is a later feature. The other choice is to allow it
    from `shipped` too, and decide that stock comes back only from `paid`.
 2. Is the plan **approved**? If so, I start with 12.1 (checkout).
+
+## Decided while building
+
+**12.1**
+- **Measured (2026-12-29, this laptop: Windows, Postgres in Docker, one API process, 10 database
+  connections):** 100 checkouts at once in **one store: about 70–95 a second**; split over **two
+  stores: about 90–110 a second**. A single checkout with nobody waiting takes about 30 ms. During
+  the burst the API process used **85–100% of one CPU core**, so the first limit is the API itself
+  (Node runs our code on one thread), not the store's order-number lock, which costs another
+  10–20%. Everyone buying the same mug was about as fast as different products. The fix for the
+  first limit is to run more API processes (the API keeps no state between requests). The counter
+  stays as planned.
+- **Overload answers 503, not 500.** At 200 checkouts at once, some requests waited more than
+  Prisma's 2 seconds for a free database connection and failed with a 500. `TenantDb` now turns
+  that one error into **503 "The service is busy. Please try again in a moment."** with
+  `Retry-After: 1` (every 503 gets it, from the error filter). Nothing is saved in that case. For
+  checkout, retrying with the same Idempotency-Key is safe. The website's "Pay" button should
+  do exactly that.
+- **The order is built from what was written, not read back**: one query less while the store's
+  order-number lock is held.
+- **A replay is the same answer byte for byte**: the address fields are always sent in one order
+  (Postgres's jsonb keeps keys in its own order).
+- The answer for a missing or malformed key is a 400 with `{ in: "header", field: "Idempotency-Key" }`
+  (`FieldError.in` gained `'header'`). Nest's pipes do not run on headers, so the controller checks
+  it. The body is checked first.
+- The stock UPDATE also requires the product to be **active**, checked as it writes. A product
+  archived between reading the cart (step 3) and taking stock (step 5) is refused too.
+- `CartCatalogService` now also gives the variant's SKU, for the order's copy. Shoppers still never
+  see it.

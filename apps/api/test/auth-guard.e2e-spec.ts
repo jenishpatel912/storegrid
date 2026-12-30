@@ -43,6 +43,8 @@ const PUBLIC_ROUTES = [
   'POST /auth/signup',
   'POST /invites/:storeId/:token/signup',
   'POST /storefront/:storeSlug/carts',
+  // "Pay" (Step 12): the cart id is the key, as for the cart routes; the order is a copy of it.
+  'POST /storefront/:storeSlug/carts/:cartId/checkout',
   'POST /storefront/:storeSlug/carts/:cartId/items',
 ];
 

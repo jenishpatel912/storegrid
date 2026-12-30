@@ -8,6 +8,7 @@ import { AppModule } from '../src/app.module.js';
 import { Public } from '../src/common/public.decorator.js';
 import { setUpApp } from '../src/app.setup.js';
 import type { ProblemDetails } from '../src/common/problem-details.filter.js';
+import { DatabaseBusyException } from '../src/platform/database/tenant-db.js';
 
 /** The error body, typed (Supertest gives `any`). */
 const problemOf = (res: request.Response) => res.body as ProblemDetails;
@@ -29,6 +30,11 @@ class ProbeController {
   @Get('things/:id')
   find(@Param('id', { schema: z.uuid() }) id: string) {
     return { id };
+  }
+
+  @Get('busy')
+  busy(): never {
+    throw new DatabaseBusyException();
   }
 
   @Get('crash')
@@ -126,6 +132,15 @@ describe('HTTP errors and request ids', () => {
       requestId: res.headers['x-request-id'],
     });
     expect(res.text).not.toMatch(/db-internal|app_user|Error:/);
+  });
+
+  it('overload (no free database connection) answers 503 with Retry-After, not a 500', async () => {
+    const res = await http().get('/test-only/busy').expect(503).expect('Retry-After', '1');
+    expect(problemOf(res)).toMatchObject({
+      status: 503,
+      title: 'Service Unavailable',
+      detail: 'The service is busy. Please try again in a moment.',
+    });
   });
 
   describe('request id', () => {

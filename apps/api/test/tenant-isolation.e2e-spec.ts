@@ -79,6 +79,7 @@ async function seedStore(tx: TenantTx, storeId: string, ownerId: string, tag: st
       currency: 'USD',
       totalCents: 1999,
       idempotencyKey: `key-${tag}`,
+      cartId: storeId,
     },
   });
   await tx.orderItem.create({

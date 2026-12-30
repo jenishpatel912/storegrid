@@ -2,12 +2,17 @@ import { Injectable } from '@nestjs/common';
 import type { TenantTx } from '../../../platform/database/tenant-db.js';
 import { ProductsRepository } from '../infrastructure/products.repository.js';
 
-/** What a cart needs to know about one variant, read fresh each time (R10: current prices). */
+/**
+ * What a cart (and checkout) needs to know about one variant, read fresh each time (R10: current
+ * prices).
+ */
 export interface CartVariant {
   variantId: string;
   productTitle: string;
   productSlug: string;
   variantTitle: string;
+  /** Internal: copied into an order for the merchant (Step 12); shoppers never see it. */
+  sku: string;
   priceCents: number;
   /** Only for the cart's checks and its line status; the cart never sends the number. */
   stockQuantity: number;
@@ -35,6 +40,7 @@ export class CartCatalogService {
           productTitle: v.product.title,
           productSlug: v.product.slug,
           variantTitle: v.title,
+          sku: v.sku,
           priceCents: v.priceCents,
           stockQuantity: v.stockQuantity,
           buyable: v.product.status === 'active',

@@ -2,7 +2,7 @@ import { HttpException } from '@nestjs/common';
 
 /** One problem with the request, e.g. `{ in: 'body', field: 'email', message: 'Already in use' }`. */
 export interface FieldError {
-  in: 'body' | 'query' | 'param' | 'custom';
+  in: 'body' | 'query' | 'param' | 'header' | 'custom';
   /** Dotted path to the value: `email`, `items.0.quantity`. Empty for the whole body. */
   field: string;
   message: string;
