@@ -1,6 +1,6 @@
 # Step 13: Platform staff (platform roles and invitations)
 
-**Status:** approved (2026-12-30); 13.1 built, 13.2 to 13.4 to do. Technical choices made by Claude at the user's
+**Status:** approved (2026-12-30); 13.1 and 13.2 built, 13.3 and 13.4 to do. Technical choices made by Claude at the user's
 request (scalable, robust, production grade); the product answer is at the end.
 
 **What this builds:** R16, the last Phase 1 story ("Phase 1b"). A Super Admin creates platform
@@ -181,3 +181,10 @@ apart for the same reason).
 - **The test database reset now puts platform roles back as the migration made them** (only Super
   Admin, with every platform permission). It keeps `platform_roles`, because the migration fills it.
   A mutation check that let the Super Admin role be renamed left it renamed for every later run.
+
+**13.2**
+- `GET /admin/staff` answers `{ staff: [...] }`, everyone at once: StoreGrid's own staff is small.
+  Each row: `userId`, `email`, `role` (id and name), `joinedAt`, the same as the store members list.
+- In a race, the loser may get **403** instead of 409, as on the store side (Step 9): it waits for the
+  lock, then finds it was demoted itself. Either way exactly one change wins and one Super Admin is left.
+- A store role's id given as a platform role → **404** "Role not found.": the two kinds of role never mix.

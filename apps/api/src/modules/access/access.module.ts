@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { DatabaseModule } from '../../platform/database/database.module.js';
 import { PlatformAccessService } from './application/platform-access.service.js';
 import { PlatformRolesService } from './application/platform-roles.service.js';
+import { PlatformStaffService } from './application/platform-staff.service.js';
 import { StoreAccessService } from './application/store-access.service.js';
 import { StoreAccessSetupService } from './application/store-access-setup.service.js';
 import { StoreInvitationsService } from './application/store-invitations.service.js';
@@ -28,6 +29,7 @@ import { RolesRepository } from './infrastructure/roles.repository.js';
     StoreInvitationsService,
     PlatformAccessService,
     PlatformRolesService,
+    PlatformStaffService,
     RolesRepository,
     InvitationsRepository,
     MembershipsRepository,
@@ -38,7 +40,7 @@ import { RolesRepository } from './infrastructure/roles.repository.js';
   // creates the guard inside the module of the controller that uses it, so that module needs the
   // guard's dependency: StoreAccessService is exported for that.
   // StoreRolesService, StoreMembersService, StoreInvitationsService: the building blocks of the team module (Step 9).
-  // PlatformRolesService: the same for the platform-team module (Step 13).
+  // PlatformRolesService, PlatformStaffService: the same for the platform-team module (Step 13).
   exports: [
     StoreAccessService,
     StoreAccessSetupService,
@@ -47,6 +49,7 @@ import { RolesRepository } from './infrastructure/roles.repository.js';
     StoreInvitationsService,
     PlatformAccessService,
     PlatformRolesService,
+    PlatformStaffService,
   ],
 })
 export class AccessModule {}

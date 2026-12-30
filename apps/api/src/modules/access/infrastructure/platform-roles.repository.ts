@@ -68,6 +68,12 @@ export class PlatformRolesRepository {
     return toRecord(row);
   }
 
+  /** A role, or null. No lock: for giving the role to someone. */
+  async findById(tx: TenantTx, roleId: string): Promise<PlatformRoleRecord | null> {
+    const row = await tx.platformRole.findUnique({ where: { id: roleId }, select: ROLE_FIELDS });
+    return row && toRecord(row);
+  }
+
   /** Changes the name and/or the permission list. False when the new name is taken. */
   async update(
     tx: TenantTx,
