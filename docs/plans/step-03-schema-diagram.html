@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>StoreGrid schema diagram</title>
-<meta name="claude:search" content="Entity-relationship diagrams of the StoreGrid Phase 1 database as it stands after Step 11, 19 tables: users and stores, role-based access control with custom store roles, invitations and platform staff roles, sign-in sessions and an append-only audit log, plus products, variants, carts and orders. Click a table to read what each column is for. Lists the Row-Level Security policies, what the app's database login may do, the rules the database enforces and the rules the code enforces. Also called an ER diagram, RBAC schema or database map.">
+<meta name="claude:search" content="Entity-relationship diagrams of the StoreGrid Phase 1 database as it stands after Step 12, 19 tables: users and stores, role-based access control with custom store roles, invitations and platform staff roles, sign-in sessions and an append-only audit log, plus products, variants, carts and orders. Click a table to read what each column is for. Lists the Row-Level Security policies, what the app's database login may do, the rules the database enforces and the rules the code enforces. Also called an ER diagram, RBAC schema or database map.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&display=swap" rel="stylesheet">
 <style>
@@ -59,7 +59,7 @@ pre{background:var(--card);border:1px solid var(--line);border-radius:8px;paddin
 <section class="band">
   <div class="wrap">
     <h1>19 tables: 11 decide who may do what, 6 run the shop, 2 keep records</h1>
-    <p class="lead">StoreGrid's database as it stands after Step 11 (2026-12-28), drawn from <code>apps/api/prisma/schema.prisma</code> and its migrations. Click any table to see what each column is for, which requirement needs it, and since when the code uses it.</p>
+    <p class="lead">StoreGrid's database as it stands after Step 12 (2026-12-30), drawn from <code>apps/api/prisma/schema.prisma</code> and its migrations. Click any table to see what each column is for, which requirement needs it, and since when the code uses it.</p>
     <div class="legend">
       <span><b>PK</b>primary key</span>
       <span><b>FK</b>points to another table</span>
@@ -312,7 +312,7 @@ const T = [
     ['variant_id','uuid','PK','FK (store_id, variant_id): acme\u2019s cart cannot hold bolt\u2019s product'],
     ['store_id','uuid','FK',''],
     ['quantity','int','CHK','Must be more than 0']]},
-  {id:'orders', g:'Shop', d:'shop', x:330, y:340, rls:1, todo:1, since:'Step 12', stories:['R11','R12','R13'], what:'A record of a purchase. It starts as paid (fake payment). The idempotency key is unique per store, so a double click on Pay cannot create two orders. The order number comes from the store\u2019s counter.', cols:[
+  {id:'orders', g:'Shop', d:'shop', x:330, y:340, rls:1, since:'Step 12', stories:['R11','R12','R13'], what:'A record of a purchase. It starts as paid (fake payment). The idempotency key is unique per store, so a double click on Pay cannot create two orders; a retry needs the same key and the same cart. The order number comes from the store\u2019s counter. Status changes are a compare-and-set on the status, so of two changes at once exactly one wins.', cols:[
     ['id','uuid','PK',''],
     ['store_id','uuid','FK',''],
     ['order_number','int','UQ','#1001, #1002 \u2026 unique per store'],
@@ -322,8 +322,9 @@ const T = [
     ['currency','char(3)','COPY','Copied from the store at checkout'],
     ['total_cents','int','CHK','Never below 0'],
     ['idempotency_key','text','UQ','No duplicate orders on a double click (R11)', 1],
+    ['cart_id','uuid','','The cart it came from (deleted at checkout, so no FK): a replay needs key + cart'],
     [TS,'timestamptz','',TSD]]},
-  {id:'order_items', g:'Shop', d:'shop', x:630, y:340, rls:1, todo:1, since:'Step 12', stories:['R11','R12'], what:'One line of an order. Title, SKU and price are copied at purchase, so changing a product later never changes a past order. A variant that has been ordered cannot be deleted: the merchant archives the product instead.', cols:[
+  {id:'order_items', g:'Shop', d:'shop', x:630, y:340, rls:1, since:'Step 12', stories:['R11','R12'], what:'One line of an order. Title, SKU and price are copied at purchase, so changing a product later never changes a past order. A variant that has been ordered cannot be deleted: the merchant archives the product instead.', cols:[
     ['id','uuid','PK',''],
     ['store_id','uuid','FK',''],
     ['order_id','uuid','FK','FK (store_id, order_id) \u2192 orders'],
@@ -366,7 +367,7 @@ const DIAGRAMS = {
       [[[630,125],[582,125]], 'actor_user_id', 590, 117],
       [[[630,169],[606,169],[606,222],[582,222]], 'store_id', 590, 160]
     ]},
-  shop: {w:910, h:650,
+  shop: {w:910, h:680,
     zones:[[15,895,'Store tables: every row has store_id \u2192 stores.id']],
     lines:[
       [[[155,340],[155,276]], 'product_id', 165, 314],

@@ -42,6 +42,8 @@ export class ProblemDetailsFilter implements ExceptionFilter {
       res.end();
       return;
     }
+    // 503 is always "try again later" (overload, the database down): say when (RFC 9110, s10.2.3).
+    if (problem.status === 503) res.setHeader('Retry-After', '1');
     res.status(problem.status).type('application/problem+json').json(problem);
   }
 

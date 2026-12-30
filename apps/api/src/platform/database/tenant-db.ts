@@ -1,6 +1,7 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, ServiceUnavailableException } from '@nestjs/common';
 import type { Prisma, PrismaClient } from '../../generated/prisma/client.js';
 import { PRISMA } from './prisma.js';
+import { transactionStartTimedOut } from './prisma-errors.js';
 import { StoreContext } from './store-context.js';
 
 /** The database handle inside a TenantDb transaction. Only valid until the callback returns. */
@@ -11,6 +12,17 @@ export interface TenantTxOptions {
   isolationLevel?: Prisma.TransactionIsolationLevel;
   /** Longest the transaction may run, in ms. Short transactions keep connections free. */
   timeout?: number;
+}
+
+/**
+ * Too many requests at once: every database connection stayed busy, so this one could not start.
+ * A 503 with Retry-After (set by the error filter) says "try again in a moment", which a client
+ * can do safely for reads and for checkout (its Idempotency-Key). A 500 would say "a bug".
+ */
+export class DatabaseBusyException extends ServiceUnavailableException {
+  constructor() {
+    super('The service is busy. Please try again in a moment.');
+  }
 }
 
 export class MissingStoreContextError extends Error {
@@ -101,14 +113,19 @@ export class TenantDb {
     fn: (tx: TenantTx) => Promise<T>,
     options: TenantTxOptions = {},
   ): Promise<T> {
-    return this.prisma.$transaction(
-      async (tx) => {
-        // Parameters ($1, $2), never string concatenation: no SQL injection possible.
-        await tx.$executeRaw`SELECT set_config('app.store_id', ${storeId ?? ''}, true),
+    return this.prisma
+      .$transaction(
+        async (tx) => {
+          // Parameters ($1, $2), never string concatenation: no SQL injection possible.
+          await tx.$executeRaw`SELECT set_config('app.store_id', ${storeId ?? ''}, true),
                                     set_config('app.user_id', ${userId ?? ''}, true)`;
-        return fn(tx);
-      },
-      { timeout: 10_000, ...options },
-    );
+          return fn(tx);
+        },
+        { timeout: 10_000, ...options },
+      )
+      .catch((error: unknown) => {
+        if (transactionStartTimedOut(error)) throw new DatabaseBusyException();
+        throw error;
+      });
   }
 }

@@ -323,6 +323,8 @@ model Order {
   totalCents      Int         @map("total_cents")
   // Sent by the browser with "Pay": a double click cannot create two orders (R11).
   idempotencyKey  String      @map("idempotency_key")
+  // The cart it came from (deleted at checkout, so no relation): a replay needs key + cart (Step 12).
+  cartId          String      @map("cart_id") @db.Uuid
   createdAt       DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt       DateTime    @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 

@@ -301,6 +301,7 @@ an added column, so nothing here has to change.
 | `currency` | char(3) | Copied from the store at checkout |
 | `total_cents` | int, `CHECK (total_cents >= 0)` | |
 | `idempotency_key` | text | Sent by the browser with "Pay". `UNIQUE (store_id, idempotency_key)`: **a double click cannot create two orders (R11)** |
+| `cart_id` | uuid | Added in Step 12: the cart the order came from (no foreign key: the cart is deleted at checkout). A replayed "Pay" must name the key **and** this cart |
 | `created_at`, `updated_at` | timestamptz | |
 
 **Order numbers:** at checkout, in the same transaction:

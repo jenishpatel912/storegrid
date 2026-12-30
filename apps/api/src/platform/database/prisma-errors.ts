@@ -27,3 +27,15 @@ interface UniqueViolationMeta {
 export function foreignKeyViolation(error: unknown): boolean {
   return error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2003';
 }
+
+/**
+ * True if `error` says no database connection became free in time to start a transaction: every
+ * pooled connection was busy for Prisma's wait limit (2 s). That is overload, not a bug.
+ */
+export function transactionStartTimedOut(error: unknown): boolean {
+  return (
+    error instanceof Prisma.PrismaClientKnownRequestError &&
+    error.code === 'P2028' &&
+    error.message.includes('Unable to start a transaction')
+  );
+}

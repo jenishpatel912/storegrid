@@ -55,6 +55,22 @@ export class StoresRepository {
     return (await tx.store.count({ where: { slug } })) > 0;
   }
 
+  /**
+   * The store's next order number (#1001, #1002, ...), counted up in one statement. The UPDATE
+   * locks the store's row until the transaction ends, so two checkouts get different numbers, and
+   * a rolled-back checkout gives its number back (no gaps). Checkout calls this last, to hold the
+   * lock as briefly as possible (Step 12 plan, "Is this a bottleneck?").
+   */
+  async nextOrderNumber(tx: TenantTx, storeId: string): Promise<number> {
+    const rows = await tx.$queryRaw<{ number: number }[]>`
+      UPDATE stores SET next_order_number = next_order_number + 1
+      WHERE id = ${storeId}::uuid
+      RETURNING next_order_number - 1 AS number`;
+    const number = rows[0]?.number;
+    if (number === undefined) throw new Error(`Store ${storeId} not found for an order number`);
+    return number;
+  }
+
   /** The new store, or `null` if the slug was taken in the meantime (see `uniqueViolation`). */
   async insert(tx: TenantTx, data: Omit<StoreRecord, 'id'>): Promise<StoreRecord | null> {
     try {

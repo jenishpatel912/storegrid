@@ -40,6 +40,11 @@ export class StoresService {
     return this.stores.rename(storeId, name);
   }
 
+  /** For checkout: see StoresRepository.nextOrderNumber (locks the store row until commit). */
+  nextOrderNumber(tx: TenantTx, storeId: string): Promise<number> {
+    return this.stores.nextOrderNumber(tx, storeId);
+  }
+
   async slugAvailability(tx: TenantTx, slug: string): Promise<SlugAvailability> {
     if (isReservedSlug(slug)) return 'reserved';
     return (await this.stores.slugExists(tx, slug)) ? 'taken' : 'available';
