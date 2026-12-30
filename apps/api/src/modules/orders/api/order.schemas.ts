@@ -35,5 +35,26 @@ export const checkoutSchema = z.strictObject({
   expectedTotalCents: z.int().min(0),
 });
 
+export const ORDER_STATUSES = ['paid', 'shipped', 'delivered', 'cancelled'] as const;
+export const orderIdSchema = z.uuid();
+
+export const listOrdersQuerySchema = z.strictObject({
+  /** The `nextCursor` of the previous page. */
+  after: z.uuid().optional(),
+  /** "What do I still have to ship?" is `?status=paid`. */
+  status: z.enum(ORDER_STATUSES).optional(),
+});
+
 export type CheckoutInput = z.infer<typeof checkoutSchema>;
 export type ShippingAddress = z.infer<typeof shippingAddressSchema>;
+export type ListOrdersQuery = z.infer<typeof listOrdersQuerySchema>;
+
+/**
+ * The address with its fields always in this order. Postgres's jsonb keeps keys in its own order, so
+ * without this an order read back from the database would list them differently from the first
+ * answer (built from the request).
+ */
+export function inFieldOrder(a: ShippingAddress): ShippingAddress {
+  const { name, line1, line2, city, region, postalCode, country } = a;
+  return { name, line1, line2, city, region, postalCode, country };
+}

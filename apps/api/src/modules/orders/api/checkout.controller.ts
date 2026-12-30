@@ -10,7 +10,7 @@ import {
   type CheckoutInput,
   checkoutSchema,
   idempotencyKeySchema,
-  type ShippingAddress,
+  inFieldOrder,
 } from './order.schemas.js';
 
 /**
@@ -71,14 +71,4 @@ function toConfirmation(order: OrderRecord) {
     totalCents: order.totalCents,
     createdAt: order.createdAt,
   };
-}
-
-/**
- * The address with its fields always in this order. Postgres's jsonb keeps keys in its own order, so
- * without this a replay (read back from the database) would list them differently from the first
- * answer (built from the request).
- */
-function inFieldOrder(a: ShippingAddress): ShippingAddress {
-  const { name, line1, line2, city, region, postalCode, country } = a;
-  return { name, line1, line2, city, region, postalCode, country };
 }

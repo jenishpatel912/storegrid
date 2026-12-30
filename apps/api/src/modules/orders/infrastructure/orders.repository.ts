@@ -5,6 +5,7 @@ import type { TenantTx } from '../../../platform/database/tenant-db.js';
 import type { ShippingAddress } from '../api/order.schemas.js';
 
 export interface OrderItemRecord {
+  variantId: string;
   productTitle: string;
   variantTitle: string;
   sku: string;
@@ -22,7 +23,21 @@ export interface OrderRecord {
   totalCents: number;
   cartId: string;
   createdAt: Date;
+  updatedAt: Date;
   items: OrderItemRecord[];
+}
+
+/** One row of the dashboard's orders table (R12). */
+export interface OrderSummary {
+  id: string;
+  orderNumber: number;
+  status: OrderStatus;
+  customerEmail: string;
+  totalCents: number;
+  currency: string;
+  /** Units, not lines: two mugs and a cap is 3. */
+  itemCount: number;
+  createdAt: Date;
 }
 
 export interface NewOrder {
@@ -34,10 +49,11 @@ export interface NewOrder {
   shippingAddress: ShippingAddress;
   currency: string;
   totalCents: number;
-  items: (OrderItemRecord & { variantId: string })[];
+  items: OrderItemRecord[];
 }
 
 const ITEM_FIELDS = {
+  variantId: true,
   productTitle: true,
   variantTitle: true,
   sku: true,
@@ -55,6 +71,7 @@ const ORDER_FIELDS = {
   totalCents: true,
   cartId: true,
   createdAt: true,
+  updatedAt: true,
   // Item ids are UUIDv7: id order is the order they were inserted in.
   items: { select: ITEM_FIELDS, orderBy: { id: 'asc' } },
 } as const;
@@ -77,6 +94,50 @@ export class OrdersRepository {
     return row && toRecord(row);
   }
 
+  async findById(tx: TenantTx, storeId: string, id: string): Promise<OrderRecord | null> {
+    const row = await tx.order.findUnique({
+      where: { storeId_id: { storeId, id } },
+      select: ORDER_FIELDS,
+    });
+    return row && toRecord(row);
+  }
+
+  /** Newest first. Ids are UUIDv7, so id order is time order, and the id is a stable cursor. */
+  async listPage(
+    tx: TenantTx,
+    storeId: string,
+    page: { after?: string; status?: OrderStatus; take: number },
+  ): Promise<OrderSummary[]> {
+    const orders = await tx.order.findMany({
+      where: {
+        storeId,
+        ...(page.status && { status: page.status }),
+        ...(page.after && { id: { lt: page.after } }),
+      },
+      orderBy: { id: 'desc' },
+      take: page.take,
+      select: {
+        id: true,
+        orderNumber: true,
+        status: true,
+        customerEmail: true,
+        totalCents: true,
+        currency: true,
+        createdAt: true,
+      },
+    });
+    if (orders.length === 0) return [];
+
+    // One grouped query for the whole page, not one query per order.
+    const units = await tx.orderItem.groupBy({
+      by: ['orderId'],
+      where: { storeId, orderId: { in: orders.map((o) => o.id) } },
+      _sum: { quantity: true },
+    });
+    const byOrder = new Map(units.map((u) => [u.orderId, u._sum.quantity ?? 0]));
+    return orders.map((o) => ({ ...o, itemCount: byOrder.get(o.id) ?? 0 }));
+  }
+
   /**
    * The order and its lines, or `'key_used'` if another order took this Idempotency-Key at the
    * same moment (the unique index decides). After `'key_used'` the transaction is unusable
@@ -84,11 +145,11 @@ export class OrdersRepository {
    */
   async insert(tx: TenantTx, order: NewOrder): Promise<OrderRecord | 'key_used'> {
     const { items, storeId, idempotencyKey, ...fields } = order;
-    let created: { id: string; status: OrderStatus; createdAt: Date };
+    let created: { id: string; status: OrderStatus; createdAt: Date; updatedAt: Date };
     try {
       created = await tx.order.create({
         data: { storeId, idempotencyKey, ...fields },
-        select: { id: true, status: true, createdAt: true },
+        select: { id: true, status: true, createdAt: true, updatedAt: true },
       });
     } catch (error) {
       if (uniqueViolation(error) === 'orders_store_id_idempotency_key_key') return 'key_used';
@@ -99,11 +160,7 @@ export class OrdersRepository {
     });
     // Built from what we just wrote, not read back: checkout holds the store's order-number lock
     // here, and each extra query would make every other checkout in the store wait longer.
-    return {
-      ...fields,
-      ...created,
-      items: items.map(({ variantId: _variantId, ...item }) => item),
-    };
+    return { ...fields, ...created, items };
   }
 }
 

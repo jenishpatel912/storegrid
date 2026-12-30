@@ -1,6 +1,6 @@
 # Step 12: Checkout and orders
 
-**Status:** approved (2026-12-29); 12.1 built, 12.2 and 12.3 to do. Technical choices made by Claude at the user's
+**Status:** approved (2026-12-29); 12.1 and 12.2 built, 12.3 to do. Technical choices made by Claude at the user's
 request (scalable, robust, production grade); one product question at the end.
 
 **What this builds:** the last Phase 1 stories. A shopper turns a cart into an order (R11). A merchant
@@ -288,3 +288,13 @@ cycles.
   archived between reading the cart (step 3) and taking stock (step 5) is refused too.
 - `CartCatalogService` now also gives the variant's SKU, for the order's copy. Shoppers still never
   see it.
+
+**12.2**
+- **`itemCount` counts units, not lines**: two mugs and a cap is 3, as a merchant counts what goes
+  in the box. It comes from one grouped query for the whole page, as product stock does (Step 10).
+- The detail also shows each line's **`variantId`**, so the dashboard can link to the product. It
+  never shows the cart id or the Idempotency-Key, which only checkout needs. It shows `updatedAt`,
+  which 12.3 changes on every status move.
+- Paging uses the existing `(store_id, id)` unique index, read backwards. With `?status=` Postgres
+  skips the rows of other statuses while it reads. That is fine for Phase 1. If one store ever has
+  millions of orders and the filter gets slow, an index on `(store_id, status, id)` is the fix.
