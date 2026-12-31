@@ -21,7 +21,9 @@ export type AuditAction =
   | 'platform.role.updated'
   | 'platform.role.deleted'
   | 'platform.staff.role_changed'
-  | 'platform.staff.removed';
+  | 'platform.staff.removed'
+  | 'platform.invitation.created'
+  | 'platform.invitation.revoked';
 
 export interface AuditDetails {
   storeId?: string;

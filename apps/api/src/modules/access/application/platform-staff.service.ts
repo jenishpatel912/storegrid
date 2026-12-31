@@ -37,6 +37,10 @@ export class PlatformStaffService {
     return member;
   }
 
+  async isStaff(tx: TenantTx, userId: string): Promise<boolean> {
+    return (await this.members.find(tx, userId)) !== null;
+  }
+
   /** A platform role, to give to someone. 404 if there is no such role. */
   async findRole(tx: TenantTx, roleId: string): Promise<PlatformRoleRecord> {
     const role = await this.roles.findById(tx, roleId);

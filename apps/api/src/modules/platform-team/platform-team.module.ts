@@ -3,9 +3,11 @@ import { DatabaseModule } from '../../platform/database/database.module.js';
 import { AccessModule } from '../access/access.module.js';
 import { AuditModule } from '../audit/audit.module.js';
 import { IdentityModule } from '../identity/identity.module.js';
+import { AdminInvitationsController } from './api/admin-invitations.controller.js';
 import { AdminPermissionsController } from './api/admin-permissions.controller.js';
 import { AdminRolesController } from './api/admin-roles.controller.js';
 import { AdminStaffController } from './api/admin-staff.controller.js';
+import { AdminInvitationsService } from './application/admin-invitations.service.js';
 import { AdminRolesService } from './application/admin-roles.service.js';
 import { AdminStaffService } from './application/admin-staff.service.js';
 
@@ -17,7 +19,12 @@ import { AdminStaffService } from './application/admin-staff.service.js';
  */
 @Module({
   imports: [DatabaseModule, AccessModule, AuditModule, IdentityModule],
-  controllers: [AdminPermissionsController, AdminRolesController, AdminStaffController],
-  providers: [AdminRolesService, AdminStaffService],
+  controllers: [
+    AdminPermissionsController,
+    AdminRolesController,
+    AdminStaffController,
+    AdminInvitationsController,
+  ],
+  providers: [AdminRolesService, AdminStaffService, AdminInvitationsService],
 })
 export class PlatformTeamModule {}

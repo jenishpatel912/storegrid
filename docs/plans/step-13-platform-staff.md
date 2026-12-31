@@ -1,6 +1,6 @@
 # Step 13: Platform staff (platform roles and invitations)
 
-**Status:** approved (2026-12-30); 13.1 and 13.2 built, 13.3 and 13.4 to do. Technical choices made by Claude at the user's
+**Status:** approved (2026-12-30); 13.1 to 13.3 built, 13.4 to do. Technical choices made by Claude at the user's
 request (scalable, robust, production grade); the product answer is at the end.
 
 **What this builds:** R16, the last Phase 1 story ("Phase 1b"). A Super Admin creates platform
@@ -188,3 +188,10 @@ apart for the same reason).
 - In a race, the loser may get **403** instead of 409, as on the store side (Step 9): it waits for the
   lock, then finds it was demoted itself. Either way exactly one change wins and one Super Admin is left.
 - A store role's id given as a platform role → **404** "Role not found.": the two kinds of role never mix.
+
+**13.3**
+- A store Owner can be invited to the platform staff: one account can be both (Step 3). Only someone
+  who is **already** platform staff → 409 "This person is already platform staff."
+- A new test makes the transaction fail at its very end (after every step ran) and checks that no
+  invite is saved and **no link is logged**. Without it, a mutation that logged the link inside the
+  transaction survived. The store side (Step 9) has the same structure but no such test yet.
