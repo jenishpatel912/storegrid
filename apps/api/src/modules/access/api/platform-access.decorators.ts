@@ -12,7 +12,11 @@ import { PlatformPermissionGuard } from './platform-permission.guard.js';
  *   list() {}
  */
 export const RequirePlatformPermission = (permission: PlatformPermission) =>
-  applyDecorators(
-    SetMetadata(PLATFORM_ACCESS, { permission } satisfies PlatformAccessRule),
-    UseGuards(PlatformPermissionGuard),
-  );
+  platformAccess({ permission });
+
+/** For admin routes any platform staff may call, e.g. listing the platform roles (Step 13). */
+export const RequirePlatformStaff = () => platformAccess({ permission: null });
+
+function platformAccess(rule: PlatformAccessRule) {
+  return applyDecorators(SetMetadata(PLATFORM_ACCESS, rule), UseGuards(PlatformPermissionGuard));
+}

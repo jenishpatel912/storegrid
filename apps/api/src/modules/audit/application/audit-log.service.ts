@@ -16,7 +16,15 @@ export type AuditAction =
   | 'store.member.removed'
   | 'store.invitation.created'
   | 'store.invitation.revoked'
-  | 'store.invitation.accepted';
+  | 'store.invitation.accepted'
+  | 'platform.role.created'
+  | 'platform.role.updated'
+  | 'platform.role.deleted'
+  | 'platform.staff.role_changed'
+  | 'platform.staff.removed'
+  | 'platform.invitation.created'
+  | 'platform.invitation.revoked'
+  | 'platform.invitation.accepted';
 
 export interface AuditDetails {
   storeId?: string;

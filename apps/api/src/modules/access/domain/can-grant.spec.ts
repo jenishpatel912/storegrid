@@ -33,4 +33,12 @@ describe('canGrant', () => {
     expect(canGrant([], [])).toBe(true);
     expect(canGrant([], ['products:read'])).toBe(false);
   });
+
+  it('works the same for platform permissions (Step 13)', () => {
+    const roleEditor = ['platform_roles:manage'] as const;
+    expect(canGrant(roleEditor, ['platform_roles:manage'])).toBe(true);
+    expect(canGrant(roleEditor, ['stores:read'])).toBe(false);
+    // Whom I touch: a role with more than mine, even when the new list is within mine.
+    expect(canGrant(roleEditor, ['stores:read'], ['platform_roles:manage'])).toBe(false);
+  });
 });

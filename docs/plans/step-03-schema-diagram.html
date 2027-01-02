@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>StoreGrid schema diagram</title>
-<meta name="claude:search" content="Entity-relationship diagrams of the StoreGrid Phase 1 database as it stands after Step 12, 19 tables: users and stores, role-based access control with custom store roles, invitations and platform staff roles, sign-in sessions and an append-only audit log, plus products, variants, carts and orders. Click a table to read what each column is for. Lists the Row-Level Security policies, what the app's database login may do, the rules the database enforces and the rules the code enforces. Also called an ER diagram, RBAC schema or database map.">
+<meta name="claude:search" content="Entity-relationship diagrams of the StoreGrid Phase 1 database as it stands after Step 13, 19 tables: users and stores, role-based access control with custom store roles, invitations and platform staff roles, sign-in sessions and an append-only audit log, plus products, variants, carts and orders. Click a table to read what each column is for. Lists the Row-Level Security policies, what the app's database login may do, the rules the database enforces and the rules the code enforces. Also called an ER diagram, RBAC schema or database map.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&display=swap" rel="stylesheet">
 <style>
@@ -59,7 +59,7 @@ pre{background:var(--card);border:1px solid var(--line);border-radius:8px;paddin
 <section class="band">
   <div class="wrap">
     <h1>19 tables: 11 decide who may do what, 6 run the shop, 2 keep records</h1>
-    <p class="lead">StoreGrid's database as it stands after Step 12 (2026-12-30), drawn from <code>apps/api/prisma/schema.prisma</code> and its migrations. Click any table to see what each column is for, which requirement needs it, and since when the code uses it.</p>
+    <p class="lead">StoreGrid's database as it stands after Step 13 (2027-01-02), drawn from <code>apps/api/prisma/schema.prisma</code> and its migrations. Click any table to see what each column is for, which requirement needs it, and since when the code uses it.</p>
     <div class="legend">
       <span><b>PK</b>primary key</span>
       <span><b>FK</b>points to another table</span>
@@ -68,7 +68,6 @@ pre{background:var(--card);border:1px solid var(--line);border-radius:8px;paddin
       <span><b>LOCK</b>optimistic locking</span>
       <span><b>COPY</b>snapshot taken at purchase</span>
       <span><b>RLS</b>Row-Level Security: a store sees only its own rows</span>
-      <span><i class="dash"></i>exists, not used by the code yet</span>
       <span>Highlighted row: a key idea</span>
     </div>
 
@@ -247,7 +246,7 @@ const T = [
     ['role_id','uuid','FK','Points to platform_roles; RESTRICT', 1],
     ['invited_by','uuid','FK','NULL for the seeded Super Admin'],
     ['created_at','timestamptz','','']]},
-  {id:'platform_roles', g:'Platform', d:'access', x:930, y:250, since:'Step 8', stories:['R15','R16'], what:'Roles for platform staff. Super Admin is the system role, created by the migration: every platform permission, locked. Super Admins create others like Support or Finance (Phase 1b).', cols:[
+  {id:'platform_roles', g:'Platform', d:'access', x:930, y:250, since:'Step 8', stories:['R15','R16'], what:'Roles for platform staff. Super Admin is the system role, created by the migration: every platform permission, locked. Super Admins create others like Support or Finance (Step 13, under /admin/roles).', cols:[
     ['id','uuid','PK',''],
     ['name','text','UQ','Unique on the platform'],
     ['is_system','boolean','UQ','true for Super Admin; at most one such role', 1],
@@ -256,7 +255,7 @@ const T = [
     ['role_id','uuid','PK','Part of the key; points to platform_roles'],
     ['permission_key','text','PK','Part of the key'],
     ['scope','enum','CHK','Always \u2018platform\u2019: a platform role can never hold a store permission', 1]]},
-  {id:'platform_invitations', g:'Platform', d:'access', x:930, y:620, todo:1, phase:'Phase 1b', since:'Phase 1b', stories:['R16'], what:'An invite to join the platform staff. The same rules as store_invitations: hashed token, expires, works once. Built in Phase 1b.', cols:[
+  {id:'platform_invitations', g:'Platform', d:'access', x:930, y:620, since:'Step 13', stories:['R16'], what:'An invite to join the platform staff. The same rules as store_invitations: hashed token, expires in 7 days, works once (the row is deleted when accepted). The link is /staff-invite/{token}; accepting adds a platform_members row with invited_by.', cols:[
     ['id','uuid','PK',''],
     ['email','text','CHK','Lowercase; UNIQUE (email): one waiting invite per person'],
     ['role_id','uuid','FK','Points to platform_roles'],
@@ -411,15 +410,15 @@ const RULES = [
 const CODE_RULES = [
   ['Permissions on every request','A guard checks the route\u2019s permission against the database on each request, so removing someone works at once, even with a still-valid token.','R3, R15'],
   ['The first Super Admin','Made only by pnpm seed:super-admin, which refuses once one exists; a lock stops two runs at once from making two.','R15'],
-  ['Never locked out','A store always has at least one Owner (Step 9, with a lock per store); the platform at least one Super Admin (Phase 1b).','R3, R16'],
-  ['No privilege escalation','You can only grant, or touch, permissions you have yourself (Step 9: canGrant, on both sides: what you give and whom you touch).','R14'],
-  ['System roles are locked','Owner and Super Admin (is_system) cannot be edited or deleted (Step 9 for Owner).','R14, R15']
+  ['Never locked out','A store always has at least one Owner (Step 9, with a lock per store); the platform at least one Super Admin (Step 13, with a platform-wide lock).','R3, R16'],
+  ['No privilege escalation','You can only grant, or touch, permissions you have yourself (canGrant: Step 9 for stores, Step 13 for the platform; on both sides: what you give and whom you touch).','R14'],
+  ['System roles are locked','Owner and Super Admin (is_system) cannot be edited or deleted (Step 9 for Owner, Step 13 for Super Admin).','R14, R15']
 ];
 
 const PENDING = [
   ['own_memberships, own_roles, own_role_permissions','Applied in every request, so inside a store they added your rows from other stores','Applied only when no store is set (GET /me/stores)'],
   ['store_invitations','accepted_at column; UNIQUE (store_id, email) WHERE accepted_at IS NULL','No accepted_at; UNIQUE (store_id, email); a row is deleted when accepted'],
-  ['platform_invitations','accepted_at column; UNIQUE (email) WHERE accepted_at IS NULL','No accepted_at; UNIQUE (email)']
+  ['platform_invitations','accepted_at column; UNIQUE (email) WHERE accepted_at IS NULL','No accepted_at; UNIQUE (email); a row is deleted when accepted']
 ];
 
 const MAP = [
@@ -435,7 +434,7 @@ const MAP = [
   ['R12 See orders, R13 status','orders, order_items'],
   ['R14 Custom store roles','permissions, roles, role_permissions'],
   ['R15 Super Admin (1a)','platform_members, platform_roles, platform_role_permissions, audit_logs'],
-  ['R16 Platform roles and staff (1b)','platform_roles, platform_role_permissions, platform_invitations']
+  ['R16 Platform roles and staff (Step 13)','platform_roles, platform_role_permissions, platform_members, platform_invitations']
 ];
 
 const W = 250, HEAD = 32, ROW = 22;

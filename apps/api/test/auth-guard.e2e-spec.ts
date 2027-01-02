@@ -29,6 +29,8 @@ const PUBLIC_ROUTES = [
   'GET /health/ready',
   // The invite link's secret is the proof (Step 9, piece 9.4), here and in its sign-up below.
   'GET /invites/:storeId/:token',
+  // A staff invite link's secret is the proof (Step 13, piece 13.4), here and in its sign-up below.
+  'GET /staff-invites/:token',
   // The storefront (Step 11): shoppers browse without an account; only active products show.
   'GET /storefront/:storeSlug',
   // The cart id is the shopper's key (a random UUIDv4), here and in the two POSTs below.
@@ -42,6 +44,7 @@ const PUBLIC_ROUTES = [
   'POST /auth/refresh',
   'POST /auth/signup',
   'POST /invites/:storeId/:token/signup',
+  'POST /staff-invites/:token/signup',
   'POST /storefront/:storeSlug/carts',
   // "Pay" (Step 12): the cart id is the key, as for the cart routes; the order is a copy of it.
   'POST /storefront/:storeSlug/carts/:cartId/checkout',

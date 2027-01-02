@@ -221,6 +221,34 @@ describe('store invitations', () => {
       expect(linesFor('sam@example.com')).toBe(0);
     });
 
+    it('if the transaction fails at its very end, nothing is saved and no link is logged', async () => {
+      const db = app.get(TenantDb);
+      const real = db.run.bind(db);
+      // The first run is the permission guard's; the second is the invite's own transaction. It
+      // runs every step for real, then fails, so Postgres rolls it all back (like a failed commit).
+      const spy = vi
+        .spyOn(db, 'run')
+        .mockImplementationOnce(real)
+        .mockImplementationOnce((fn) =>
+          real(async (tx) => {
+            await fn(tx);
+            throw new Error('commit failed');
+          }),
+        );
+      try {
+        await invite(ana, 'late@example.com', 'Picker').expect(500);
+      } finally {
+        spy.mockRestore();
+      }
+      expect(logged.filter((l) => l.includes('late@example.com'))).toEqual([]);
+      expect((await listOf()).map((i) => i.email)).not.toContain('late@example.com');
+      expect(
+        await inStore(acme, (tx) =>
+          tx.storeInvitation.count({ where: { email: 'late@example.com' } }),
+        ),
+      ).toBe(0);
+    });
+
     it('Staff (no members:manage) → 403; another store → 403', async () => {
       await invite(sam, 'x@example.com', 'Picker').expect(403);
       await invite(bob, 'x@example.com', 'Picker').expect(403);
