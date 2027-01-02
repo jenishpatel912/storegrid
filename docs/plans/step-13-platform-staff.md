@@ -204,3 +204,8 @@ apart for the same reason).
 - Two mutation checks survive, both by design: dropping the second read of the invite in sign-up, and
   dropping the token shape check. In both cases another step gives the same answer (using up the
   invite refuses a revoked one; a malformed token matches no hash), so they only save work.
+
+**Also done in this step (asked 2027-01-02)**
+- Step 9's store invitations got the same "fails at its very end" test as 13.3: nothing saved, no
+  link logged. Test only, no code change. The schema diagram now shows `platform_invitations` as in
+  use since Step 13.
