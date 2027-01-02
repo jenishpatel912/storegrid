@@ -93,6 +93,30 @@ export class PlatformInvitationsRepository {
     return row && toRecord(row);
   }
 
+  /** The waiting, unexpired invite whose token has this hash, or null. */
+  async findValidByTokenHash(
+    tx: TenantTx,
+    tokenHash: string,
+    now: Date,
+  ): Promise<PlatformInvitationRecord | null> {
+    const row = await tx.platformInvitation.findFirst({
+      where: { tokenHash, expiresAt: { gt: now } },
+      select: INVITATION_FIELDS,
+    });
+    return row && toRecord(row);
+  }
+
+  /**
+   * Deletes the invite only if it is still there and unexpired. Two accepts at the same moment
+   * both try; the second waits for the first one's row lock, then finds the row gone: false.
+   */
+  async consume(tx: TenantTx, id: string, now: Date): Promise<boolean> {
+    const { count } = await tx.platformInvitation.deleteMany({
+      where: { id, expiresAt: { gt: now } },
+    });
+    return count === 1;
+  }
+
   /** False if it was already gone (accepted or revoked by someone else meanwhile). */
   async delete(tx: TenantTx, id: string): Promise<boolean> {
     const { count } = await tx.platformInvitation.deleteMany({ where: { id } });

@@ -37,6 +37,16 @@ export class PlatformStaffService {
     return member;
   }
 
+  /** Adds someone to the platform staff (an accepted invite). 409 if they already are. */
+  async add(
+    tx: TenantTx,
+    member: { userId: string; roleId: string; invitedById: string },
+  ): Promise<void> {
+    if (!(await this.members.create(tx, member))) {
+      throw new ConflictException('You are already platform staff.');
+    }
+  }
+
   async isStaff(tx: TenantTx, userId: string): Promise<boolean> {
     return (await this.members.find(tx, userId)) !== null;
   }

@@ -23,7 +23,8 @@ export type AuditAction =
   | 'platform.staff.role_changed'
   | 'platform.staff.removed'
   | 'platform.invitation.created'
-  | 'platform.invitation.revoked';
+  | 'platform.invitation.revoked'
+  | 'platform.invitation.accepted';
 
 export interface AuditDetails {
   storeId?: string;

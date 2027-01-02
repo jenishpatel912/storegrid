@@ -1,6 +1,6 @@
 # Step 13: Platform staff (platform roles and invitations)
 
-**Status:** approved (2026-12-30); 13.1 to 13.3 built, 13.4 to do. Technical choices made by Claude at the user's
+**Status:** approved (2026-12-30); 13.1 to 13.4 built. Technical choices made by Claude at the user's
 request (scalable, robust, production grade); the product answer is at the end.
 
 **What this builds:** R16, the last Phase 1 story ("Phase 1b"). A Super Admin creates platform
@@ -195,3 +195,12 @@ apart for the same reason).
 - A new test makes the transaction fail at its very end (after every step ran) and checks that no
   invite is saved and **no link is logged**. Without it, a mutation that logged the link inside the
   transaction survived. The store side (Step 9) has the same structure but no such test yet.
+
+**13.4**
+- Accepting answers `{ role }` (the platform role with its permissions); signing up from the link
+  answers like sign-up (access token, refresh cookie, `user`) plus `role`. No store is created.
+- Someone who became platform staff another way before accepting → **409** "You are already platform
+  staff." The invite is not used up (the transaction is undone), so it can still be revoked.
+- Two mutation checks survive, both by design: dropping the second read of the invite in sign-up, and
+  dropping the token shape check. In both cases another step gives the same answer (using up the
+  invite refuses a revoked one; a malformed token matches no hash), so they only save work.

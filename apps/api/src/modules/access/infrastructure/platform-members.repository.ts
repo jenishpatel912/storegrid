@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { PrismaClient } from '../../../generated/prisma/client.js';
+import { uniqueViolation } from '../../../platform/database/prisma-errors.js';
 import { PRISMA } from '../../../platform/database/prisma.js';
 import type { TenantTx } from '../../../platform/database/tenant-db.js';
 import type { PlatformPermission } from '../domain/permissions.js';
@@ -86,6 +87,20 @@ export class PlatformMembersRepository {
 
   async countSuperAdmins(tx: TenantTx): Promise<number> {
     return tx.platformMember.count({ where: { role: { isSystem: true } } });
+  }
+
+  /** False when the person is already platform staff (`user_id` is the key: one role each). */
+  async create(
+    tx: TenantTx,
+    member: { userId: string; roleId: string; invitedById: string },
+  ): Promise<boolean> {
+    try {
+      await tx.platformMember.create({ data: member });
+      return true;
+    } catch (error) {
+      if (uniqueViolation(error) === 'platform_members_pkey') return false;
+      throw error;
+    }
   }
 
   async changeRole(tx: TenantTx, userId: string, roleId: string): Promise<void> {
